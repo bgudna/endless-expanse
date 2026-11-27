@@ -1,13 +1,13 @@
 #include "render/Renderer.h"
 
-#include "core/Log.h"
+
 #include "vector/StrokeFont.h"
 
 namespace ee {
 
 bool Renderer::init() {
     if (!lines_.init()) return false;
-    if (!post_.init()) return false;
+
     return true;
 }
 
@@ -15,18 +15,13 @@ void Renderer::beginFrame(int drawW, int drawH, float pixelRatio) {
     if (drawW != drawW_ || drawH != drawH_) {
         drawW_ = drawW;
         drawH_ = drawH;
-        post_.resize(drawW, drawH);
+
     }
     ratio_ = pixelRatio;
-    frameQuality_ = quality_;
-
-    if (frameQuality_ != BloomQuality::Off)
-        post_.bindScene();
-    else
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     glViewport(0, 0, drawW_, drawH_);
-    glClearColor(0.01f, 0.012f, 0.03f, 1.0f);
+    glClearColor(0.055f, 0.058f, 0.062f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
     // Additive blending: overlapping strokes brighten, like a phosphor vector display.
@@ -39,7 +34,7 @@ void Renderer::beginFrame(int drawW, int drawH, float pixelRatio) {
 
 void Renderer::endFrame() {
     lines_.end();
-    if (frameQuality_ != BloomQuality::Off) post_.resolve(frameQuality_, intensity_);
+
 }
 
 glm::vec2 Renderer::logicalSize() const {

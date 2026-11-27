@@ -43,13 +43,6 @@ add_library(ee_core STATIC
     src/core/StateStack.cpp
     src/core/Log.cpp
     src/camera/Camera2D.cpp
-    src/sim/Ship.cpp
-    src/sim/ExhaustTrail.cpp
-    src/sim/Vitals.cpp
-    src/sim/Spatial.cpp
-    src/sim/AlienType.cpp
-    src/sim/Alien.cpp
-    src/sim/Director.cpp
     src/sim/Simulation.cpp
     src/vector/VectorShape.cpp
     src/vector/Shapes.cpp
@@ -67,12 +60,10 @@ add_executable(endless_expanse
     src/app/Application.cpp
     src/app/States.cpp
     src/app/Hud.cpp
-    src/app/Assets.cpp
     src/platform/Window.cpp
     src/platform/Input.cpp
     src/render/Shader.cpp
     src/render/LineBatch.cpp
-    src/render/PostProcess.cpp
     src/render/Renderer.cpp)
 target_link_libraries(endless_expanse PRIVATE ee_core SDL2::SDL2)
 target_compile_definitions(endless_expanse PRIVATE EE_ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")

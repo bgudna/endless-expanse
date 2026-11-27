@@ -47,7 +47,7 @@ tests/        doctest unit and headless sim tests
 
 Each milestone lists **tasks**, **deliverables**, and **acceptance**. Complete them in order unless noted.
 
-### P0: Pivot and Clean-Up
+### P0: Pivot and Clean-Up (implemented; awaiting on-screen review)
 **Tasks**
 - Remove the space content: starfield, ship, aliens, hazards, nebulae, exhaust, space director. Keep the engine parts and the streamer.
 - Remove bloom from the default path. The `PostProcess` code may stay for later use, but it is off and unused.

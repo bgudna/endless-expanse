@@ -34,10 +34,10 @@ void Application::updateStats(double frameSeconds, int steps) {
     const LineBatch::Stats& ls = renderer_.lines().lastFrameStats();
     char buf[200];
     std::snprintf(buf, sizeof buf,
-                  "%.0f FPS  %.2f MS (WORST %.1f)\nSIM %d/S  SEGS %zu  DRAWS %zu\nBLOOM %s%s",
+                  "%.0f FPS  %.2f MS (WORST %.1f)\nSIM %d/S  SEGS %zu  DRAWS %zu%s",
                   statFrames_ / statAccum_, statAccum_ / statFrames_ * 1000.0,
                   statWorstFrame_ * 1000.0, static_cast<int>(statSteps_ / statAccum_ + 0.5),
-                  ls.segments, ls.drawCalls, toString(renderer_.bloomQuality()),
+                  ls.segments, ls.drawCalls,
                   window_.vsyncEnabled() ? "" : "  NO VSYNC");
     debugText_ = buf;
 

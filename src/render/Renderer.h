@@ -2,7 +2,7 @@
 
 #include "render/Colors.h"
 #include "render/LineBatch.h"
-#include "render/PostProcess.h"
+
 
 #include <glm/glm.hpp>
 
@@ -34,17 +34,11 @@ public:
     void drawTextCentered(std::string_view text, glm::vec2 center, float height,
                           const glm::vec4& color, float lineWidth = 1.5f);
 
-    BloomQuality bloomQuality() const { return quality_; }
-    void setBloomQuality(BloomQuality q) { quality_ = q; }
-    float bloomIntensity() const { return intensity_; }
-    void setBloomIntensity(float v) { intensity_ = v; }
+
 
 private:
     LineBatch lines_;
-    PostProcess post_;
-    BloomQuality quality_ = BloomQuality::High;
-    BloomQuality frameQuality_ = BloomQuality::High;
-    float intensity_ = 1.0f;
+
     int drawW_ = 0;
     int drawH_ = 0;
     float ratio_ = 1.0f;

@@ -1,6 +1,6 @@
 # Endless Expanse
 
-A retro vector-style space exploration game: one starship, lost far from home. C++20, SDL2, OpenGL 3.3 core. See `PLAN.md` for the development roadmap.
+A retro vector-style post-apocalyptic city game: drive an armoured tumbler through an endless snowy city. C++20, SDL2, OpenGL 3.3 core. See `PLAN.md` for the development roadmap.
 
 ## Build and run (macOS)
 
@@ -14,36 +14,26 @@ ctest --test-dir build --output-on-failure
 
 The first configure fetches doctest and glm from GitHub. Other platforms need an OpenGL loader (glad) added in `src/render/gl.h`.
 
-## Current controls (M5 demo)
+## P0 controls
 
 | Action | Result |
 |---|---|
-| Left-click on the main menu | Start the demo scene |
-| Right-click on the map | Fly to the point and circle it at 120 units (autopilot: turn, thrust, coast, flip, brake, then orbit) |
-| Hold the right button | Keep steering toward the cursor |
-| Left-click an object | Select it (info shown at left) |
-| Double-click an object | Start an orbit of it (same as the ORBIT button) |
-| Left-click an object, then ORBIT | Circle it, 50 units off its surface. The orbit follows moving ships. Selecting something else does not end it |
-| Right-click or hold the right button | Ends an orbit and flies to the clicked point |
-| Mouse wheel | Zoom (around the ship while FOLLOW is on, otherwise toward the cursor) |
-| Left-drag or middle-drag | Pan the camera (turns FOLLOW off) |
+| Left-click on the main menu | Start the city demo |
+| Mouse wheel | Zoom toward the cursor |
+| Left-drag or middle-drag | Pan the camera |
 | Zoom slider (right edge) | Drag to zoom |
-| HUD buttons (bottom-left) | FOLLOW on/off, drag ASSIST on/off, PAUSE, cycle BLOOM, GRID on/off (sector borders, labels, grid), FIRE mode, ORBIT (enabled while something is selected) |
+| HUD buttons (bottom-left) | FOLLOW on/off, PAUSE, GRID on/off |
 | Middle-click (no drag) | Toggle the on-screen FPS / frame-time / segment-count readout |
-| Left-click an alien | Select and target it (turret auto-fires per the Weapons toggle) |
-| Weapons button | FIRE: FREE / FIRE: HOSTILE ONLY |
-| Hail panel | Click Accept / Decline when a trader or survivor hails |
-| Left-click after ship destroyed | Restart |
 | Left-click while paused | Resume |
-| Right-click while paused | Back to the main menu |
+| Right-click while paused | Return to the main menu |
 
-Alien types are defined in `assets/data/aliens.json`. Hazards: rocks, mines, black holes, radiation nebulae.
+P0 is an engine-and-world shell. The road network, buildings, tumbler, enemies and trading arrive in later milestones.
 
 ## Layout
 
 - `src/core`: simulation-side code. It must not include SDL or GL (fixed timestep, state stack, input snapshot, logging, RNG).
 - `src/camera`: `Camera2D` (smooth pan/zoom, zoom-at-cursor) and `CameraView` (coordinate transforms, culling). No GL.
-- `src/sim`: ship physics and autopilot, engine exhaust (no GL, deterministic).
+- `src/sim`: P0 city simulation shell (no GL, deterministic). Vehicle physics arrive in P3.
 - `src/vector`: vector shapes, procedural placeholder art, the stroke font, and `Transform2D` (no GL).
 - `src/render`: line batch, bloom post-process, and `Renderer`. `gl.h` is the only file that includes OpenGL headers.
 - `src/platform`: SDL window, GL context, and event polling.

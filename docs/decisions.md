@@ -102,3 +102,6 @@ Movement stays mouse-only. Clicking a point drives the tumbler there, and it slo
 - The player must locate transmission relays scattered across the city. Enough relays fix the home position (at least 3 for a 2D fix).
 - Victory: reach the signal source and return home. The exact meaning of "source" versus "home" is an open question in PLAN.md §8a.
 - This replaces the clue-based approach in D26.
+
+## D28: P0 city-pivot shell
+P0 replaces the executable's space scene with a greyscale city shell: no starfield, ship, aliens, hazards, orbit, or bloom. The renderer is direct-to-screen with a grey background. The camera and sector streamer remain, and P0 has an empty sector world with a mouse pan/zoom UI and a sector grid. The old ship, alien, vitals, encounter, exhaust, asset-loader, and bloom sources are removed from the build. P1 will add the road graph and seeded city sectors.
