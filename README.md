@@ -27,7 +27,7 @@ The first configure fetches doctest and glm from GitHub. Other platforms need an
 | Left-click while paused | Resume |
 | Right-click while paused | Return to the main menu |
 
-P1 adds a seeded, edge-connected orthogonal street network: straight main avenues, straight local streets with varying offsets, and road-clear debris. Roads are outline-only; buildings, the tumbler, enemies and trading arrive in later milestones.
+P1 adds a small, edge-connected orthogonal street network: two main avenues, two local streets, and road-clear debris. All roads are straight and connected. Ground is `#777777`, road interiors are `#222222`, and outlines remain vector-style.
 
 ## Layout
 

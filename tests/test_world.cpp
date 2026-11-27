@@ -59,11 +59,11 @@ TEST_CASE("P1 sectors contain the same road crossings on shared borders") {
             }
 }
 
-TEST_CASE("P1 main roads and local streets are straight") {
+TEST_CASE("P1 has fewer straight roads and every road intersects the graph") {
     for (int y = -3; y <= 3; ++y)
         for (int x = -3; x <= 3; ++x) {
             const Sector s = generateSector(27, {x, y});
-            REQUIRE(s.roads.size() == 8);
+            REQUIRE(s.roads.size() == 4);
 
             for (const RoadSegment& road : s.roads) {
                 CHECK(road.halfWidth > 0.0f);
@@ -72,45 +72,38 @@ TEST_CASE("P1 main roads and local streets are straight") {
                 CHECK(isVertical != isHorizontal);
             }
 
-            CHECK(s.roads[0].from.x == doctest::Approx(s.roads[0].to.x));
-            CHECK(s.roads[0].from.y == doctest::Approx(-kSectorHalf));
-            CHECK(s.roads[0].to.y == doctest::Approx(kSectorHalf));
-            CHECK(s.roads[1].from.y == doctest::Approx(s.roads[1].to.y));
-            CHECK(s.roads[1].from.x == doctest::Approx(-kSectorHalf));
-            CHECK(s.roads[1].to.x == doctest::Approx(kSectorHalf));
+            for (const RoadSegment& vertical : s.roads) {
+                if (vertical.from.x != vertical.to.x) continue;
+                for (const RoadSegment& horizontal : s.roads) {
+                    if (horizontal.from.y != horizontal.to.y) continue;
+                    const glm::vec2 intersection{vertical.from.x, horizontal.from.y};
+                    CHECK(vertical.from.y <= intersection.y);
+                    CHECK(vertical.to.y >= intersection.y);
+                    CHECK(horizontal.from.x <= intersection.x);
+                    CHECK(horizontal.to.x >= intersection.x);
+                }
+            }
         }
 }
 
-TEST_CASE("P1 nonuniform street spacing creates varied block widths and heights") {
-    for (int y = -3; y <= 3; ++y)
-        for (int x = -3; x <= 3; ++x) {
-            const Sector s = generateSector(27, {x, y});
+TEST_CASE("P1 lane positions continue across sector borders") {
+    for (int y = -5; y <= 5; ++y)
+        for (int x = -5; x <= 5; ++x) {
+            const Sector here = generateSector(27, {x, y});
+            const Sector above = generateSector(27, {x, y - 1});
+            const Sector left = generateSector(27, {x - 1, y});
 
-            std::vector<float> xs = {-kSectorHalf};
-            for (const RoadSegment& road : s.roads)
-                if (road.from.x == road.to.x) xs.push_back(road.from.x);
-            xs.push_back(kSectorHalf);
-            std::sort(xs.begin(), xs.end());
-            xs.erase(std::unique(xs.begin(), xs.end()), xs.end());
+            for (const RoadSegment& road : here.roads)
+                if (road.from.x == road.to.x)
+                    CHECK(std::find_if(above.roads.begin(), above.roads.end(), [&](const RoadSegment& n) {
+                              return n.from.x == n.to.x && n.from.x == road.from.x;
+                          }) != above.roads.end());
 
-            std::vector<float> ys = {-kSectorHalf};
-            for (const RoadSegment& road : s.roads)
-                if (road.from.y == road.to.y) ys.push_back(road.from.y);
-            ys.push_back(kSectorHalf);
-            std::sort(ys.begin(), ys.end());
-            ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
-
-            bool variedWidth = false;
-            for (std::size_t i = 1; i < xs.size(); ++i)
-                if (std::abs((xs[i] - xs[i - 1]) - (xs[1] - xs[0])) > 100.0f)
-                    variedWidth = true;
-            bool variedHeight = false;
-            for (std::size_t i = 1; i < ys.size(); ++i)
-                if (std::abs((ys[i] - ys[i - 1]) - (ys[1] - ys[0])) > 100.0f)
-                    variedHeight = true;
-
-            CHECK(variedWidth);
-            CHECK(variedHeight);
+            for (const RoadSegment& road : here.roads)
+                if (road.from.y == road.to.y)
+                    CHECK(std::find_if(left.roads.begin(), left.roads.end(), [&](const RoadSegment& n) {
+                              return n.from.y == n.to.y && n.from.y == road.from.y;
+                          }) != left.roads.end());
         }
 }
 
@@ -138,7 +131,7 @@ TEST_CASE("P1 road map remains connected across streamed sectors") {
         for (int x = -1; x <= 1; ++x) {
             const Sector* s = st.find({x, y});
             REQUIRE(s != nullptr);
-            CHECK(s->roads.size() == 8);
+            CHECK(s->roads.size() == 4);
         }
 }
 

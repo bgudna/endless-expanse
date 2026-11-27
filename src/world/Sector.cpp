@@ -76,31 +76,18 @@ Sector generateSector(std::uint64_t citySeed, SectorCoord c) {
     constexpr float kMainRoadWidth = 150.0f;
     constexpr float kAlleyWidth = 78.0f;
 
-    // Main avenues are straight, axis-aligned and continuous from sector to sector.
-    // Their positions depend on the sector column/row, never on individual road RNG.
+    // Two main avenues are straight and continuous across sector borders.
+    // The local streets are one vertical and one horizontal lane, also straight.
+    // All roads intersect every road in the street graph, so there are no dead ends.
     const float mainX = 650.0f * signedFraction(citySeed, hashSector(citySeed, {c.x, 0}) ^ 0xA11EULL);
     const float mainY = 650.0f * signedFraction(citySeed, hashSector(citySeed, {0, c.y}) ^ 0xB12EULL);
     s.roads.push_back(RoadSegment{{mainX, -kSectorHalf}, {mainX, kSectorHalf}, kMainRoadWidth});
     s.roads.push_back(RoadSegment{{-kSectorHalf, mainY}, {kSectorHalf, mainY}, kMainRoadWidth});
 
-    // Nonuniform orthogonal side streets give blocks varying widths/heights.
-    // They are placed from a fixed lane template; no route is random or diagonal.
-    const float jitterBase = signedFraction(citySeed, hashSector(citySeed, c) ^ 0xC13EULL);
-    const float verticalXs[3] = {
-        -2100.0f + 350.0f * jitterBase,
-         100.0f + 500.0f * signedFraction(citySeed, hashSector(citySeed, c) ^ 0xD14EULL),
-         2100.0f + 300.0f * signedFraction(citySeed, hashSector(citySeed, c) ^ 0xE15EULL),
-    };
-    const float horizontalYs[3] = {
-        -2000.0f + 400.0f * signedFraction(citySeed, hashSector(citySeed, c) ^ 0xF16EULL),
-         150.0f + 550.0f * jitterBase,
-         2000.0f + 350.0f * signedFraction(citySeed, hashSector(citySeed, c) ^ 0x0A17ULL),
-    };
-
-    for (float x : verticalXs)
-        s.roads.push_back(RoadSegment{{x, -kSectorHalf}, {x, kSectorHalf}, kAlleyWidth});
-    for (float y : horizontalYs)
-        s.roads.push_back(RoadSegment{{-kSectorHalf, y}, {kSectorHalf, y}, kAlleyWidth});
+    const float localX = 1550.0f * signedFraction(citySeed, hashSector(citySeed, {c.x, 0}) ^ 0xC13EULL);
+    const float localY = 1550.0f * signedFraction(citySeed, hashSector(citySeed, {0, c.y}) ^ 0xD14EULL);
+    s.roads.push_back(RoadSegment{{localX, -kSectorHalf}, {localX, kSectorHalf}, kAlleyWidth});
+    s.roads.push_back(RoadSegment{{-kSectorHalf, localY}, {kSectorHalf, localY}, kAlleyWidth});
 
     Random rng(hashSector(citySeed, c) ^ 0x0C17ULL);
 

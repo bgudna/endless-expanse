@@ -107,10 +107,10 @@ Movement stays mouse-only. Clicking a point drives the tumbler there, and it slo
 P0 replaces the executable's space scene with a greyscale city shell: no starfield, ship, aliens, hazards, orbit, or bloom. The renderer is direct-to-screen with a grey background. The camera and sector streamer remain, and P0 has an empty sector world with a mouse pan/zoom UI and a sector grid. The old ship, alien, vitals, encounter, exhaust, asset-loader, and bloom sources are removed from the build. P1 will add the road graph and seeded city sectors.
 
 ## D29: P1 sector road graph
-P1 generates a deterministic orthogonal road graph inside every sector. Each sector has one straight vertical main avenue, one straight horizontal main avenue, and six straight local streets. The main lane positions continue by column and row across sectors, avoiding a random road pattern. Debris is generated outside road corridors. P1 draws flat grey ground, vector road outlines and debris; buildings remain in P2.
+P1 generates a small deterministic orthogonal road graph inside every sector. Each sector has two main avenues and two local streets: four straight roads total. Vertical lanes remain aligned across rows, horizontal lanes remain aligned across columns, and every lane intersects the graph. Debris is placed outside road corridors. Buildings remain in P2.
 
-## D30: P1 road outlines
-Roads are drawn as paired edge outlines only. There is no wide road surface, no central circular junction, no curves and no diagonals.
+## D30: P1 road colors and outlines
+The ground is rendered at `#777777` and the filled interior of every road is `#222222`. Roads use source-over blending for exact solid colors, with lighter vector edge outlines. There is no central circular junction, curves or diagonals.
 
-## D31: P1 nonuniform city blocks
-The three vertical and three horizontal local streets use fixed lane templates with deterministic, sector-based offsets. This creates unequal block widths and heights while preserving a clear city street system. No local route uses random endpoints or orientations.
+## D31: P1 connected city lanes
+The lane layout is deliberately small. Two edge-to-edge main roads and two edge-to-edge local roads create a guaranteed connected network. Lane positions vary by sector column or row but do not change orientation or introduce random endpoints.

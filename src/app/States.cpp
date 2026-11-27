@@ -203,12 +203,15 @@ void PlayingState::drawRoadsAndDebris(const CameraView& v) {
                 if (length < 1e-5f) continue;
                 const glm::vec2 n{-d.y / length, d.x / length};
 
+                const float roadPixels = std::max(2.0f, road.halfWidth * 2.0f * v.zoom);
+                lines.line(a, b, colors::roadFill, roadPixels);
+
                 lines.line(a + n * road.halfWidth,
                            b + n * road.halfWidth,
-                           colors::scaled(colors::white, 0.34f), 1.0f);
+                           colors::roadOutline, 1.5f);
                 lines.line(a - n * road.halfWidth,
                            b - n * road.halfWidth,
-                           colors::scaled(colors::white, 0.34f), 1.0f);
+                           colors::roadOutline, 1.5f);
             }
 
 

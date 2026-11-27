@@ -21,12 +21,13 @@ void Renderer::beginFrame(int drawW, int drawH, float pixelRatio) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     glViewport(0, 0, drawW_, drawH_);
-    glClearColor(0.055f, 0.058f, 0.062f, 1.0f);
+    glClearColor(119.0f / 255.0f, 119.0f / 255.0f, 119.0f / 255.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    // Additive blending: overlapping strokes brighten, like a phosphor vector display.
+    // Source-over blending keeps the city ground and road interior exact, while
+    // the line shader supplies crisp edge coverage.
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     lines_.begin(drawW_, drawH_, ratio_);
     lines_.setView(screenView());
