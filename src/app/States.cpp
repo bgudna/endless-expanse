@@ -16,7 +16,8 @@ namespace {
 constexpr int kStarCount = 500;
 constexpr int kAlienShapes = 6;
 constexpr float kMessageSeconds = 5.5f;
-constexpr int kMaxLoadRadius = 4;      // never keep more than 9x9 sectors around the ship
+constexpr int kMaxLoadRadius = 12;     // covers the whole view at max zoom-out on large windows
+constexpr int kStreamMargin = 1;       // extra sectors loaded around the view so zooming and panning never outrun generation
 
 constexpr float kOrbitMaxZoom = 0.6f;  // orbit rings are hidden when zoomed closer (polygon edges show)
 constexpr float kLabelMinSectorPixels = 150.0f;
@@ -152,10 +153,10 @@ void PlayingState::visibleRange(const CameraView& v, SectorCoord& lo, SectorCoor
     const glm::vec2 tl = v.screenToWorld({0.0f, 0.0f});
     const glm::vec2 br = v.screenToWorld(v.viewport);
     const auto index = [](float w) { return static_cast<int>(std::floor((w + kSectorHalf) / kSectorSize)); };
-    lo = {std::clamp(origin.x + index(tl.x), origin.x - kMaxLoadRadius, origin.x + kMaxLoadRadius),
-          std::clamp(origin.y + index(tl.y), origin.y - kMaxLoadRadius, origin.y + kMaxLoadRadius)};
-    hi = {std::clamp(origin.x + index(br.x), origin.x - kMaxLoadRadius, origin.x + kMaxLoadRadius),
-          std::clamp(origin.y + index(br.y), origin.y - kMaxLoadRadius, origin.y + kMaxLoadRadius)};
+    lo = {std::clamp(origin.x + index(tl.x) - kStreamMargin, origin.x - kMaxLoadRadius, origin.x + kMaxLoadRadius),
+          std::clamp(origin.y + index(tl.y) - kStreamMargin, origin.y - kMaxLoadRadius, origin.y + kMaxLoadRadius)};
+    hi = {std::clamp(origin.x + index(br.x) + kStreamMargin, origin.x - kMaxLoadRadius, origin.x + kMaxLoadRadius),
+          std::clamp(origin.y + index(br.y) + kStreamMargin, origin.y - kMaxLoadRadius, origin.y + kMaxLoadRadius)};
 }
 
 // ---- Selection ----------------------------------------------------------

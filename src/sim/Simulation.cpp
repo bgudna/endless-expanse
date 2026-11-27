@@ -563,7 +563,7 @@ void Simulation::update(double dt) {
     }
 
     rebaseOrigin();
-    streamer_.update(origin_, lo_, hi_, 4);
+    streamer_.update(origin_, lo_, hi_, 24);
     if (stepCount_ % 300 == 0) {
         for (auto it = grids_.begin(); it != grids_.end();)
             it = streamer_.find(it->first) ? std::next(it) : grids_.erase(it);
