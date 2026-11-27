@@ -42,10 +42,24 @@ struct SectorObject {
     Tint tint = Tint::Amber;
 };
 
+struct RoadSegment {
+    glm::vec2 from{0.0f};
+    glm::vec2 to{0.0f};
+    float halfWidth = 150.0f;
+};
+
+struct RoadCrossings {
+    float north = 0.0f;
+    float south = 0.0f;
+    float west = 0.0f;
+    float east = 0.0f;
+};
+
 struct Sector {
     SectorCoord coord;
+    std::vector<RoadSegment> roads;
     std::vector<SectorObject> objects;
-    int starIndex = -1; // index into `objects`, or -1 for deep space
+    int starIndex = -1; // retained for P2 compatibility
 };
 
 constexpr int kShapeVariants = 8;
@@ -53,6 +67,11 @@ constexpr int kShapeVariants = 8;
 // Deterministic: the same (galaxySeed, coord) always yields the same sector.
 std::uint64_t hashSector(std::uint64_t galaxySeed, SectorCoord coord);
 Sector generateSector(std::uint64_t galaxySeed, SectorCoord coord);
+RoadCrossings roadCrossings(std::uint64_t citySeed, SectorCoord coord);
+float roadDistance(glm::vec2 point, const RoadSegment& road);
+inline glm::vec2 roadPoint(const RoadSegment& road, float t) {
+    return road.from + (road.to - road.from) * t;
+}
 
 // World-space (origin-relative) offset of sector `c` when `origin` is the sector at local (0, 0).
 inline glm::vec2 sectorOffset(SectorCoord c, SectorCoord origin) {

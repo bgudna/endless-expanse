@@ -48,6 +48,7 @@ private:
     void visibleRange(const CameraView& v, SectorCoord& lo, SectorCoord& hi) const;
     void drawGrid(const CameraView& v);
     void drawSectorBorders(const CameraView& v);
+    void drawRoadsAndDebris(const CameraView& v);
 
     Renderer& r_;
     Camera2D camera_;
@@ -56,8 +57,6 @@ private:
     glm::vec2 mouse_{0.0f};
     bool follow_ = false;
     bool showGrid_ = true;
-    bool leftOnWorld_ = false;
-    bool middleOnWorld_ = false;
     float leftTravel_ = 0.0f;
     float middleTravel_ = 0.0f;
 };

@@ -14,7 +14,7 @@ ctest --test-dir build --output-on-failure
 
 The first configure fetches doctest and glm from GitHub. Other platforms need an OpenGL loader (glad) added in `src/render/gl.h`.
 
-## P0 controls
+## P1 controls
 
 | Action | Result |
 |---|---|
@@ -27,7 +27,7 @@ The first configure fetches doctest and glm from GitHub. Other platforms need an
 | Left-click while paused | Resume |
 | Right-click while paused | Return to the main menu |
 
-P0 is an engine-and-world shell. The road network, buildings, tumbler, enemies and trading arrive in later milestones.
+P1 adds a seeded, edge-connected orthogonal street network: straight main avenues, straight local streets with varying offsets, and road-clear debris. Roads are outline-only; buildings, the tumbler, enemies and trading arrive in later milestones.
 
 ## Layout
 

@@ -1,9 +1,9 @@
 #include "app/States.h"
 
-#include "camera/Camera2D.h"
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace ee {
 
@@ -25,6 +25,8 @@ void drawRect(LineBatch& lines, glm::vec2 pos, glm::vec2 size,
     lines.line(c, d, color, width);
     lines.line(d, a, color, width);
 }
+
+
 } // namespace
 
 void BootState::update(double dt, StateStack& stack) {
@@ -63,7 +65,6 @@ void MainMenuState::render(double alpha) {
 
 PlayingState::PlayingState(Renderer& r, std::uint64_t citySeed)
     : r_(r), sim_(citySeed) {
-
     camera_.snapTo({0.0f, 0.0f}, 1.0f);
 }
 
@@ -102,20 +103,13 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
     if (he.zoomUnit >= 0.0f)
         camera_.setZoomAt(mouse_, Camera2D::unitToZoom(he.zoomUnit));
 
-    if (he.consumedMouse) {
-        leftOnWorld_ = false;
-        middleOnWorld_ = false;
-        return;
-    }
+    if (he.consumedMouse) return;
 
     if (input.pressed[InputState::Middle]) middleTravel_ = 0.0f;
     if (input.down[InputState::Middle]) {
         middleTravel_ += std::hypot(input.deltaX, input.deltaY);
         camera_.panByScreenDelta({input.deltaX, input.deltaY});
         follow_ = false;
-        middleOnWorld_ = true;
-    } else {
-        middleOnWorld_ = false;
     }
 
     if (input.pressed[InputState::Left]) leftTravel_ = 0.0f;
@@ -124,10 +118,7 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
         if (leftTravel_ >= kDragThreshold) {
             camera_.panByScreenDelta({input.deltaX, input.deltaY});
             follow_ = false;
-            leftOnWorld_ = true;
         }
-    } else {
-        leftOnWorld_ = false;
     }
 
     if (input.wheelY != 0.0f) {
@@ -157,16 +148,15 @@ void PlayingState::drawGrid(const CameraView& v) {
 
     const glm::vec2 tl = v.screenToWorld({0.0f, 0.0f});
     const glm::vec2 br = v.screenToWorld(v.viewport);
-
     const float left = std::floor(tl.x / spacing) * spacing;
     const float right = std::ceil(br.x / spacing) * spacing;
     const float top = std::floor(tl.y / spacing) * spacing;
     const float bottom = std::ceil(br.y / spacing) * spacing;
 
     for (float x = left; x <= right; x += spacing)
-        lines.line({x, top}, {x, bottom}, colors::scaled(colors::white, 0.12f), 1.0f);
+        lines.line({x, top}, {x, bottom}, colors::scaled(colors::white, 0.10f), 1.0f);
     for (float y = top; y <= bottom; y += spacing)
-        lines.line({left, y}, {right, y}, colors::scaled(colors::white, 0.12f), 1.0f);
+        lines.line({left, y}, {right, y}, colors::scaled(colors::white, 0.10f), 1.0f);
 }
 
 void PlayingState::drawSectorBorders(const CameraView& v) {
@@ -190,19 +180,59 @@ void PlayingState::drawSectorBorders(const CameraView& v) {
     }
 }
 
+void PlayingState::drawRoadsAndDebris(const CameraView& v) {
+    LineBatch& lines = r_.lines();
+    lines.setView(r_.worldView(v.center, v.zoom));
+
+    SectorCoord lo, hi;
+    visibleRange(v, lo, hi);
+    for (int sy = lo.y; sy <= hi.y; ++sy)
+        for (int sx = lo.x; sx <= hi.x; ++sx) {
+            const Sector* sector = sim_.streamer().find({sx, sy});
+            if (!sector) continue;
+            const glm::vec2 offset = sectorOffset(sector->coord, sim_.origin());
+
+            for (const RoadSegment& road : sector->roads) {
+                const glm::vec2 a = road.from + offset;
+                const glm::vec2 b = road.to + offset;
+                const float radius = road.halfWidth + glm::length(b - a) * 0.5f;
+                if (!v.isVisible((a + b) * 0.5f, radius)) continue;
+
+                const glm::vec2 d = b - a;
+                const float length = glm::length(d);
+                if (length < 1e-5f) continue;
+                const glm::vec2 n{-d.y / length, d.x / length};
+
+                lines.line(a + n * road.halfWidth,
+                           b + n * road.halfWidth,
+                           colors::scaled(colors::white, 0.34f), 1.0f);
+                lines.line(a - n * road.halfWidth,
+                           b - n * road.halfWidth,
+                           colors::scaled(colors::white, 0.34f), 1.0f);
+            }
+
+
+            for (const SectorObject& debris : sector->objects) {
+                if (debris.kind != ObjectKind::Debris) continue;
+                const glm::vec2 p = debris.pos + offset;
+                if (!v.isVisible(p, debris.radius)) continue;
+
+                const float r = debris.radius;
+                lines.line(p + glm::vec2(-r, -r * 0.45f), p + glm::vec2(r, r * 0.45f),
+                           colors::scaled(colors::white, 0.72f), 1.2f);
+                lines.line(p + glm::vec2(r, -r * 0.45f), p + glm::vec2(-r, r * 0.45f),
+                           colors::scaled(colors::amber, 0.45f), 1.0f);
+            }
+        }
+}
+
 void PlayingState::render(double alpha) {
     const CameraView v = camera_.view(alpha);
-    if (showGrid_) {
-        drawGrid(v);
-        drawSectorBorders(v);
-    }
 
-    // P0: the city is not yet generated. Empty sectors remain greyscale and amber-free.
-    r_.lines().setView(r_.worldView(v.center, v.zoom));
-    r_.lines().line({-12.0f, 0.0f}, {12.0f, 0.0f},
-                    colors::scaled(colors::white, 0.35f), 1.5f);
-    r_.lines().line({0.0f, -12.0f}, {0.0f, 12.0f},
-                    colors::scaled(colors::white, 0.35f), 1.5f);
+    // P1 ground is flat grey. Roads and debris provide the top-level city structure.
+    drawGrid(v);
+    if (showGrid_) drawSectorBorders(v);
+    drawRoadsAndDebris(v);
 
     HudState hs;
     hs.zoom = v.zoom;

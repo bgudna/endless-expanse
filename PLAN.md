@@ -56,14 +56,14 @@ Each milestone lists **tasks**, **deliverables**, and **acceptance**. Complete t
 
 **Acceptance:** builds, runs, and shows an empty greyscale screen with a working pan and zoom. Tests pass with the space tests removed.
 
-### P1: Sectors, Ground and Road Network
+### P1: Sectors, Ground and Road Network (implemented; awaiting on-screen review)
 **Tasks**
 - Each 6000x6000 sector gets a seeded street grid. Roads connect across sector borders. A road crossing an edge is decided by a hash of that edge, so both neighbours agree without loading each other.
-- Blocks sit between roads. Alleys branch from roads into blocks.
+- Blocks sit between roads. Straight vertical and horizontal main avenues continue by sector column and row. Six straight local streets use deterministic offsets to create irregular block sizes.
 - Ground is flat grey with a faint vector grid or texture cue for speed reading.
-- Debris is scattered as static dots and small shapes on the ground.
+- Debris is scattered as static dots and small shapes on the ground, kept outside road corridors.
 
-**Acceptance:** the same seed always produces the same sector (tested). A road exists at every sector border on both sides. Walking the road graph reaches any sector from any other (tested).
+**Acceptance:** the same seed always produces the same sector (tested). Main avenues continue across sector borders, all roads are straight and axis-aligned, and block widths/heights vary. Roads are edge outlines. Walking the road graph reaches any sector from any other (tested).
 
 ### P2: Buildings and Shadows
 **Tasks**
