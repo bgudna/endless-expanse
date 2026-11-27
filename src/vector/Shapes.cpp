@@ -27,15 +27,36 @@ Polyline ellipse(int segments, float rx, float ry, float tilt) {
 
 VectorShape ship() {
     VectorShape s;
-    Polyline hull;
-    hull.closed = true;
-    hull.points = {{1.0f, 0.0f}, {-0.8f, 0.6f}, {-0.4f, 0.0f}, {-0.8f, -0.6f}};
-    s.add(std::move(hull));
 
-    Polyline spine;
-    spine.points = {{-0.4f, 0.0f}, {0.3f, 0.0f}};
-    spine.intensity = 0.5f;
-    s.add(std::move(spine));
+    // Circular flying-saucer hull. Outer ring and hub stay fixed relative to the ship.
+    s.add(ellipse(48, 1.0f, 1.0f, 0.0f));
+
+    Polyline rim;
+    rim.closed = true;
+    rim.intensity = 0.55f;
+    rim.points = ellipse(32, 0.78f, 0.78f, 0.0f).points;
+    s.add(std::move(rim));
+
+    s.add(ellipse(20, 0.28f, 0.28f, 0.0f));
+    return s;
+}
+
+VectorShape shipSpinners() {
+    VectorShape s;
+    // Three rotor circles ride just outside the saucer's outer ring.
+    for (int i = 0; i < 3; ++i) {
+        const float a = 2.0f * kPi * static_cast<float>(i) / 3.0f;
+        const glm::vec2 center{1.3f * std::cos(a), 1.3f * std::sin(a)};
+        Polyline circle;
+        circle.closed = true;
+        circle.intensity = i == 0 ? 1.0f : 0.8f;
+        for (int j = 0; j < 14; ++j) {
+            const float p = 2.0f * kPi * static_cast<float>(j) / 14.0f;
+            circle.points.emplace_back(center.x + 0.16f * std::cos(p),
+                                       center.y + 0.16f * std::sin(p));
+        }
+        s.add(std::move(circle));
+    }
     return s;
 }
 

@@ -26,6 +26,7 @@ constexpr float kDotRadiusPixels = 3.0f; // below this on-screen radius, draw a 
 constexpr float kMinDrawPixels = 0.6f;   // rocks/debris smaller than this are not drawn at all
 constexpr float kDragThreshold = 4.0f;
 constexpr float kZoomPerWheelTick = 1.15f;
+constexpr float kSpinnerSpeed = 1.8f;
 constexpr float kShipScale = 28.0f;
 
 constexpr float kShipIconPixels = 9.0f; // minimum on-screen size of the ship
@@ -66,7 +67,8 @@ void BootState::update(double dt, StateStack& stack) {
 void BootState::render(double) {}
 
 // ---- Main menu ----------------------------------------------------------
-MainMenuState::MainMenuState(Renderer& r) : r_(r), ship_(shapes::ship()) {}
+MainMenuState::MainMenuState(Renderer& r)
+    : r_(r), ship_(shapes::ship()), shipSpinners_(shapes::shipSpinners()) {}
 
 void MainMenuState::handleInput(const InputState& input, StateStack& stack) {
     if (input.pressed[InputState::Left]) stack.replace(std::make_unique<PlayingState>(r_));
@@ -83,9 +85,14 @@ void MainMenuState::render(double alpha) {
     const glm::vec2 center = size * 0.5f;
 
     r_.lines().setView(r_.screenView());
-    r_.lines().shape(ship_, Transform2D{.position = center + glm::vec2(0.0f, 20.0f),
-                                        .rotation = static_cast<float>(t) * 0.6f,
+    const glm::vec2 shipPos = center + glm::vec2(0.0f, 20.0f);
+    r_.lines().shape(ship_, Transform2D{.position = shipPos,
+                                        .rotation = 0.0f,
                                         .scale = 60.0f},
+                     colors::phosphor, 2.0f);
+    r_.lines().shape(shipSpinners_, Transform2D{.position = shipPos,
+                                                .rotation = static_cast<float>(t) * kSpinnerSpeed,
+                                                .scale = 60.0f},
                      colors::phosphor, 2.0f);
 
     r_.drawTextCentered("ENDLESS EXPANSE", center - glm::vec2(0.0f, 140.0f), 54.0f, colors::cyan,
@@ -98,6 +105,7 @@ void MainMenuState::render(double alpha) {
 // ---- Playing ------------------------------------------------------------
 PlayingState::PlayingState(Renderer& r, std::uint64_t galaxySeed)
     : r_(r), seed_(galaxySeed), sim_(galaxySeed, loadAlienTypes()), shipShape_(shapes::ship()),
+      shipSpinners_(shapes::shipSpinners()),
       planetShape_(shapes::planet()), circleShape_(shapes::circle(24)),
       orbitShape_(shapes::circle(96)), diamondShape_(shapes::ngon(4)),
       starCrossShape_(shapes::starCross()), mineShape_(shapes::mine()),
@@ -736,11 +744,17 @@ void PlayingState::render(double alpha) {
             ship.previousPosition() + (ship.position() - ship.previousPosition()) * af;
         const float shipHeading =
             ship.previousHeading() + wrapAngle(ship.heading() - ship.previousHeading()) * af;
+        const float shipScale = std::max(kShipScale, kShipIconPixels / v.zoom);
         lines.shape(shipShape_,
                     Transform2D{.position = shipPos,
                                 .rotation = shipHeading,
-                                .scale = std::max(kShipScale, kShipIconPixels / v.zoom)},
+                                .scale = shipScale},
                     colors::phosphor, 2.5f);
+        lines.shape(shipSpinners_,
+                    Transform2D{.position = shipPos,
+                                .rotation = static_cast<float>(t) * kSpinnerSpeed,
+                                .scale = shipScale},
+                    colors::amber, 1.8f);
         drawShieldFlash(v, shipPos, kShipScale * 0.6f, sim_.vitals());
     }
 

@@ -36,14 +36,17 @@ TEST_CASE("Random is deterministic and in range") {
 }
 
 TEST_CASE("placeholder shapes are well formed") {
-    const VectorShape all[] = {shapes::ship(), shapes::circle(), shapes::asteroid(1),
-                               shapes::starCross(), shapes::planet()};
+    const VectorShape all[] = {shapes::ship(), shapes::circle(), shapes::asteroid(1), shapes::starCross(),
+                               shapes::planet()};
     for (const VectorShape& s : all) {
         CHECK(s.segmentCount() > 0);
         CHECK(s.boundingRadius() <= 1.0001f);
         CHECK(s.boundingRadius() > 0.3f);
     }
     CHECK(shapes::circle(32).segmentCount() == 32);
+    CHECK(shapes::shipSpinners().paths.size() == 3);
+    CHECK(shapes::shipSpinners().segmentCount() > 0);
+    CHECK(shapes::shipSpinners().boundingRadius() <= 1.5f);
 }
 
 TEST_CASE("asteroids are deterministic per seed and differ across seeds") {

@@ -72,6 +72,9 @@ Accepting a hail gives +30 hull and full shield (trader) or +15 hull (survivors)
 ## D22: Orbit arrival for the player
 The player's explicit orbit autopilot uses `Ship::setOrbitDestination(center, radius)` and circles at `orbitSpeed` (120 u/s) after braking to the circle. Point navigation uses `Ship::setCurvedDestination(point)`, which follows a Bezier path and stops exactly at the point. The direction of an orbit is chosen once on entry and kept. Aliens still use `setDestination`, which stops on arrival, so their AI is unchanged.
 
+## D25: Flying saucer player ship
+The player ship and derelict-style ship placeholder use a circular flying-saucer hull: a large outer ring, a smaller rim line and a central hub. Three circular rotors orbit just outside the outer ring at a fixed centre radius of 1.3. The outer hull, inner rim and central hub are circular. `shipSpinners()` owns those three rotor circles, and the menu and playing-state renderers rotate them at a constant `kSpinnerSpeed = 1.8` rad/s, independent of ship heading and ship speed.
+
 ## D24: Curved point navigation
 Player point destinations use `Ship::setCurvedDestination`. The route is a deterministic quadratic Bezier from the ship's current position to the clicked point, with alternating sides and a bend proportional to route length. The ship steers along the curve tangent and uses the direct remaining distance for braking, so it arrives exactly at the point and stops. Inside the final stopping zone it freezes heading completely and damps velocity directly, so it does not rotate 180 degrees to brake. Engine exhaust trails are disabled during flight. Alien and orbit destinations remain separate. The path preview samples the same Bezier curve.
 
