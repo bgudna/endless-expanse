@@ -27,7 +27,7 @@ The first configure fetches doctest and glm from GitHub. Other platforms need an
 | Left-click while paused | Resume |
 | Right-click while paused | Return to the main menu |
 
-P1 adds a small, edge-connected orthogonal street network: two main avenues, two local streets, and road-clear debris. All roads are straight and connected. Ground is `#777777`, road interiors are `#222222`, and outlines remain vector-style.
+P1 and P2 add an edge-connected orthogonal street network, road-clear debris, solid rooftop buildings and fixed 45° building shadows. Ground is `#777777`, road interiors are `#222222`, and roads/buildings have no outlines.
 
 ## Layout
 

@@ -109,8 +109,14 @@ P0 replaces the executable's space scene with a greyscale city shell: no starfie
 ## D29: P1 sector road graph
 P1 generates a small deterministic orthogonal road graph inside every sector. Each sector has two main avenues and two local streets: four straight roads total. Vertical lanes remain aligned across rows, horizontal lanes remain aligned across columns, and every lane intersects the graph. Debris is placed outside road corridors. Buildings remain in P2.
 
-## D30: P1 road colors and outlines
-The ground is rendered at `#777777` and the filled interior of every road is `#222222`. Roads use source-over blending for exact solid colors, with lighter vector edge outlines. There is no central circular junction, curves or diagonals.
+## D30: P1 road colors
+The ground grid renders between `#444444` and `#777777`, and the filled interior of every road is `#222222`. Roads use source-over blending for exact solid colors with no road edge outlines. There is no central circular junction, curves or diagonals.
 
 ## D31: P1 connected city lanes
 The lane layout is deliberately small. Two edge-to-edge main roads and two edge-to-edge local roads create a guaranteed connected network. Lane positions vary by sector column or row but do not change orientation or introduce random endpoints.
+
+## D32: P2 building footprints and 45-degree shadows
+P2 uses seeded solid rooftop rectangles placed inside the road-cleared block areas. Each building stores a sector-local centre, half-width and half-depth, height and variant. The fixed shadow offset is proportional to height and points down-right at 45 degrees. Shadows are filled translucent polygons, drawn before solid rooftops. Buildings and roads have no outlines.
+
+## D33: P2 random ground grid fills
+The ground is divided into 500-unit square cells. Each cell has a deterministic random greyscale value interpolated between `#444444` and `#777777`; no line is drawn at cell or sector borders. The cells stay fixed as sectors stream and origin shifts. The GRID HUD toggle shows or hides the filled grid.

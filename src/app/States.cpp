@@ -14,6 +14,24 @@ constexpr float kMinGridPixels = 24.0f;
 constexpr float kDragThreshold = 4.0f;
 constexpr float kZoomPerWheelTick = 1.15f;
 
+std::uint64_t gridCellHash(int gx, int gy) {
+    std::uint64_t z = static_cast<std::uint64_t>(static_cast<std::uint32_t>(gx)) |
+                      (static_cast<std::uint64_t>(static_cast<std::uint32_t>(gy)) << 32);
+    z ^= z >> 30;
+    z *= 0xBF58476D1CE4E5B9ull;
+    z ^= z >> 27;
+    z *= 0x94D049BB133111EBull;
+    return z ^ (z >> 31);
+}
+
+glm::vec4 gridCellColor(int gx, int gy) {
+    const float t = static_cast<float>(gridCellHash(gx, gy) & 0x00FFFFFFull) / 16777215.0f;
+    const float dark = 68.0f / 255.0f;
+    const float light = 119.0f / 255.0f;
+    const float value = dark + (light - dark) * t;
+    return {value, value, value, 1.0f};
+}
+
 void drawRect(LineBatch& lines, glm::vec2 pos, glm::vec2 size,
               const glm::vec4& color, float width) {
     const glm::vec2 a = pos;
@@ -148,36 +166,21 @@ void PlayingState::drawGrid(const CameraView& v) {
 
     const glm::vec2 tl = v.screenToWorld({0.0f, 0.0f});
     const glm::vec2 br = v.screenToWorld(v.viewport);
-    const float left = std::floor(tl.x / spacing) * spacing;
-    const float right = std::ceil(br.x / spacing) * spacing;
-    const float top = std::floor(tl.y / spacing) * spacing;
-    const float bottom = std::ceil(br.y / spacing) * spacing;
+    const int left = static_cast<int>(std::floor(tl.x / spacing));
+    const int right = static_cast<int>(std::ceil(br.x / spacing));
+    const int top = static_cast<int>(std::floor(tl.y / spacing));
+    const int bottom = static_cast<int>(std::ceil(br.y / spacing));
 
-    for (float x = left; x <= right; x += spacing)
-        lines.line({x, top}, {x, bottom}, colors::scaled(colors::white, 0.10f), 1.0f);
-    for (float y = top; y <= bottom; y += spacing)
-        lines.line({left, y}, {right, y}, colors::scaled(colors::white, 0.10f), 1.0f);
-}
-
-void PlayingState::drawSectorBorders(const CameraView& v) {
-    LineBatch& lines = r_.lines();
-    lines.setView(r_.worldView(v.center, v.zoom));
-
-    const glm::vec2 tl = v.screenToWorld({0.0f, 0.0f});
-    const glm::vec2 br = v.screenToWorld(v.viewport);
-    const int minX = static_cast<int>(std::floor((tl.x + kSectorHalf) / kSectorSize));
-    const int maxX = static_cast<int>(std::floor((br.x + kSectorHalf) / kSectorSize));
-    const int minY = static_cast<int>(std::floor((tl.y + kSectorHalf) / kSectorSize));
-    const int maxY = static_cast<int>(std::floor((br.y + kSectorHalf) / kSectorSize));
-
-    for (int x = minX; x <= maxX; ++x) {
-        const float wx = (static_cast<float>(x) - 0.5f) * kSectorSize;
-        lines.line({wx, tl.y}, {wx, br.y}, colors::scaled(colors::white, 0.22f), 1.0f);
-    }
-    for (int y = minY; y <= maxY; ++y) {
-        const float wy = (static_cast<float>(y) - 0.5f) * kSectorSize;
-        lines.line({tl.x, wy}, {br.x, wy}, colors::scaled(colors::white, 0.22f), 1.0f);
-    }
+    for (int gy = top; gy < bottom; ++gy)
+        for (int gx = left; gx < right; ++gx) {
+            const float x0 = static_cast<float>(gx) * spacing;
+            const float y0 = static_cast<float>(gy) * spacing;
+            const glm::vec2 a{x0, y0};
+            const glm::vec2 b{x0 + spacing, y0};
+            const glm::vec2 c{x0 + spacing, y0 + spacing};
+            const glm::vec2 d{x0, y0 + spacing};
+            lines.polygon({a, b, c, d}, gridCellColor(gx, gy));
+        }
 }
 
 void PlayingState::drawRoadsAndDebris(const CameraView& v) {
@@ -201,17 +204,9 @@ void PlayingState::drawRoadsAndDebris(const CameraView& v) {
                 const glm::vec2 d = b - a;
                 const float length = glm::length(d);
                 if (length < 1e-5f) continue;
-                const glm::vec2 n{-d.y / length, d.x / length};
 
                 const float roadPixels = std::max(2.0f, road.halfWidth * 2.0f * v.zoom);
                 lines.line(a, b, colors::roadFill, roadPixels);
-
-                lines.line(a + n * road.halfWidth,
-                           b + n * road.halfWidth,
-                           colors::roadOutline, 1.5f);
-                lines.line(a - n * road.halfWidth,
-                           b - n * road.halfWidth,
-                           colors::roadOutline, 1.5f);
             }
 
 
@@ -229,13 +224,48 @@ void PlayingState::drawRoadsAndDebris(const CameraView& v) {
         }
 }
 
+void PlayingState::drawBuildings(const CameraView& v) {
+    LineBatch& lines = r_.lines();
+    lines.setView(r_.worldView(v.center, v.zoom));
+
+    SectorCoord lo, hi;
+    visibleRange(v, lo, hi);
+    for (int sy = lo.y; sy <= hi.y; ++sy)
+        for (int sx = lo.x; sx <= hi.x; ++sx) {
+            const Sector* sector = sim_.streamer().find({sx, sy});
+            if (!sector) continue;
+            const glm::vec2 offset = sectorOffset(sector->coord, sim_.origin());
+
+            for (const Building& building : sector->buildings) {
+                const glm::vec2 pos = building.pos + offset;
+                const float cullRadius = glm::length(building.halfSize) + building.height * 0.75f;
+                if (!v.isVisible(pos, cullRadius)) continue;
+
+                const float lx = pos.x - building.halfSize.x;
+                const float rx = pos.x + building.halfSize.x;
+                const float ty = pos.y - building.halfSize.y;
+                const float by = pos.y + building.halfSize.y;
+
+                const glm::vec2 tl{lx, ty};
+                const glm::vec2 tr{rx, ty};
+                const glm::vec2 br{rx, by};
+                const glm::vec2 bl{lx, by};
+
+                const glm::vec2 d = buildingShadowOffset(building);
+                lines.polygon({tl, tr, tr + d, br + d, bl + d, bl}, colors::buildingShadow);
+
+                lines.polygon({tl, tr, br, bl}, colors::buildingRoof);
+            }
+        }
+}
+
 void PlayingState::render(double alpha) {
     const CameraView v = camera_.view(alpha);
 
-    // P1 ground is flat grey. Roads and debris provide the top-level city structure.
-    drawGrid(v);
-    if (showGrid_) drawSectorBorders(v);
+    // P1/P2 ground is a grid of deterministic greys. Roads, debris and rooftops sit over it.
+    if (showGrid_) drawGrid(v);
     drawRoadsAndDebris(v);
+    drawBuildings(v);
 
     HudState hs;
     hs.zoom = v.zoom;

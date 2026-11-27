@@ -55,9 +55,17 @@ struct RoadCrossings {
     float east = 0.0f;
 };
 
+struct Building {
+    glm::vec2 pos{0.0f};
+    glm::vec2 halfSize{100.0f};
+    float height = 200.0f;
+    int variant = 0;
+};
+
 struct Sector {
     SectorCoord coord;
     std::vector<RoadSegment> roads;
+    std::vector<Building> buildings;
     std::vector<SectorObject> objects;
     int starIndex = -1; // retained for P2 compatibility
 };
@@ -69,6 +77,11 @@ std::uint64_t hashSector(std::uint64_t galaxySeed, SectorCoord coord);
 Sector generateSector(std::uint64_t galaxySeed, SectorCoord coord);
 RoadCrossings roadCrossings(std::uint64_t citySeed, SectorCoord coord);
 float roadDistance(glm::vec2 point, const RoadSegment& road);
+inline glm::vec2 buildingShadowOffset(const Building& building) {
+    constexpr float kShadowPerHeight = 0.75f;
+    const float length = building.height * kShadowPerHeight;
+    return {length, length}; // fixed 45-degree light, Y-down
+}
 inline glm::vec2 roadPoint(const RoadSegment& road, float t) {
     return road.from + (road.to - road.from) * t;
 }

@@ -46,6 +46,37 @@ glm::vec2 clampToSector(glm::vec2 p, float margin) {
     return {std::clamp(p.x, -h, h), std::clamp(p.y, -h, h)};
 }
 
+struct AxisBand {
+    float lo;
+    float hi;
+};
+
+std::vector<glm::vec2> blockIntervals(float half, const std::vector<AxisBand>& roadBands) {
+    std::vector<AxisBand> bands = roadBands;
+    std::sort(bands.begin(), bands.end(), [](const AxisBand& a, const AxisBand& b) {
+        return a.lo < b.lo;
+    });
+    for (std::size_t i = 0; i < bands.size();) {
+        std::size_t j = i + 1;
+        while (j < bands.size() && bands[j].lo <= bands[i].hi + 20.0f) {
+            bands[i].hi = std::max(bands[i].hi, bands[j].hi);
+            ++j;
+        }
+        if (j != i + 1) bands.erase(bands.begin() + static_cast<std::ptrdiff_t>(i + 1),
+                                     bands.begin() + static_cast<std::ptrdiff_t>(j));
+        ++i;
+    }
+
+    std::vector<glm::vec2> intervals;
+    float cursor = -half;
+    for (const AxisBand& band : bands) {
+        if (band.lo - cursor >= 300.0f) intervals.emplace_back(cursor, band.lo);
+        cursor = std::max(cursor, band.hi);
+    }
+    if (half - cursor >= 300.0f) intervals.emplace_back(cursor, half);
+    return intervals;
+}
+
 } // namespace
 
 std::uint64_t hashSector(std::uint64_t galaxySeed, SectorCoord c) {
@@ -91,6 +122,53 @@ Sector generateSector(std::uint64_t citySeed, SectorCoord c) {
 
     Random rng(hashSector(citySeed, c) ^ 0x0C17ULL);
 
+    const std::vector<AxisBand> xBands = {{mainX - kMainRoadWidth, mainX + kMainRoadWidth},
+                                          {localX - kAlleyWidth, localX + kAlleyWidth}};
+    const std::vector<AxisBand> yBands = {{mainY - kMainRoadWidth, mainY + kMainRoadWidth},
+                                          {localY - kAlleyWidth, localY + kAlleyWidth}};
+    const std::vector<glm::vec2> xBlocks = blockIntervals(kSectorHalf, xBands);
+    const std::vector<glm::vec2> yBlocks = blockIntervals(kSectorHalf, yBands);
+
+    for (const glm::vec2& xb : xBlocks)
+        for (const glm::vec2& yb : yBlocks) {
+            const float blockWidth = xb.y - xb.x;
+            const float blockHeight = yb.y - yb.x;
+            if (blockWidth < 600.0f || blockHeight < 600.0f) continue;
+
+            const int buildingCount = 1 + static_cast<int>(rng.nextU64() % 3u);
+            for (int i = 0; i < buildingCount; ++i) {
+                bool placed = false;
+                for (int attempt = 0; attempt < 24 && !placed; ++attempt) {
+                    const float hx = rng.range(blockWidth * 0.16f, blockWidth * 0.34f);
+                    const float hy = rng.range(blockHeight * 0.16f, blockHeight * 0.34f);
+                    if (hx * 2.0f > blockWidth - 160.0f || hy * 2.0f > blockHeight - 160.0f)
+                        continue;
+                    const glm::vec2 pos{
+                        rng.range(xb.x + hx + 80.0f, xb.y - hx - 80.0f),
+                        rng.range(yb.x + hy + 80.0f, yb.y - hy - 80.0f),
+                    };
+
+                    bool overlap = false;
+                    for (const Building& other : s.buildings) {
+                        if (std::abs(pos.x - other.pos.x) < hx + other.halfSize.x + 55.0f &&
+                            std::abs(pos.y - other.pos.y) < hy + other.halfSize.y + 55.0f) {
+                            overlap = true;
+                            break;
+                        }
+                    }
+                    if (overlap) continue;
+
+                    s.buildings.push_back(Building{
+                        pos,
+                        {hx, hy},
+                        rng.range(180.0f, 650.0f),
+                        static_cast<int>(rng.nextU64() % kShapeVariants),
+                    });
+                    placed = true;
+                }
+            }
+        }
+
     for (int i = 0; i < 24; ++i) {
         float radius = rng.range(4.0f, 12.0f);
         bool placed = false;
@@ -102,6 +180,13 @@ Sector generateSector(std::uint64_t citySeed, SectorCoord c) {
             bool clear = true;
             for (const SectorObject& other : s.objects) {
                 if (glm::length(pos - other.pos) < radius + other.radius + 18.0f) {
+                    clear = false;
+                    break;
+                }
+            }
+            for (const Building& building : s.buildings) {
+                if (std::abs(pos.x - building.pos.x) < radius + building.halfSize.x + 20.0f &&
+                    std::abs(pos.y - building.pos.y) < radius + building.halfSize.y + 20.0f) {
                     clear = false;
                     break;
                 }

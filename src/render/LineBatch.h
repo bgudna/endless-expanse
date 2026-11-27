@@ -38,6 +38,9 @@ public:
     void setView(const glm::mat3& view);
 
     void line(glm::vec2 a, glm::vec2 b, const glm::vec4& color, float width);
+    // Draw a convex world-space polygon filled with a single colour.
+    // The polygon is flushed before the next outline so roof/shadow draw order is preserved.
+    void polygon(const std::vector<glm::vec2>& points, const glm::vec4& color);
     void polyline(const Polyline& path, const glm::mat3& model, const glm::vec4& color,
                   float width);
     void shape(const VectorShape& shape, const Transform2D& transform, const glm::vec4& color,
@@ -55,13 +58,24 @@ private:
 
     void flush();
 
+    struct FillVertex {
+        float x, y;
+        float r, g, b, a;
+    };
+
     ShaderProgram program_;
+    ShaderProgram fillProgram_;
     GLint uView_ = -1;
     GLint uViewport_ = -1;
+    GLint uFillView_ = -1;
+    GLint uFillViewport_ = -1;
     GLuint vao_ = 0;
     GLuint vbo_ = 0;
+    GLuint fillVao_ = 0;
+    GLuint fillVbo_ = 0;
 
     std::vector<Instance> instances_;
+    std::vector<FillVertex> fillVertices_;
     glm::mat3 view_{1.0f};
     glm::vec2 viewport_{1.0f};
     float widthScale_ = 1.0f;

@@ -47,8 +47,9 @@ public:
 private:
     void visibleRange(const CameraView& v, SectorCoord& lo, SectorCoord& hi) const;
     void drawGrid(const CameraView& v);
-    void drawSectorBorders(const CameraView& v);
+
     void drawRoadsAndDebris(const CameraView& v);
+    void drawBuildings(const CameraView& v);
 
     Renderer& r_;
     Camera2D camera_;

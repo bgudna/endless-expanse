@@ -56,20 +56,21 @@ Each milestone lists **tasks**, **deliverables**, and **acceptance**. Complete t
 
 **Acceptance:** builds, runs, and shows an empty greyscale screen with a working pan and zoom. Tests pass with the space tests removed.
 
-### P1: Sectors, Ground and Road Network (implemented; awaiting on-screen review)
+### P1: Sectors, Ground and Road Network (approved)
 **Tasks**
 - Each 6000x6000 sector gets a seeded street grid. Roads connect across sector borders. A road crossing an edge is decided by a hash of that edge, so both neighbours agree without loading each other.
 - Blocks sit between roads. Only two straight main avenues and two straight local streets are generated. All four lanes intersect and continue by sector column or row, so every road remains drivable.
-- Ground is flat grey with a faint vector grid or texture cue for speed reading.
+- Ground is kept as 500-unit grid cells with deterministic random fills ranging from `#444444` to `#777777`. The grid has no outline strokes.
 - Debris is scattered as static dots and small shapes on the ground, kept outside road corridors.
 
-**Acceptance:** the same seed always produces the same sector (tested). Four connected roads are generated per sector, every road meets the street graph, all roads are straight and axis-aligned, and roads continue across sector borders. Inside roads are `#222222`, ground is `#777777`, and roads are vector outlines. Walking the road graph reaches any sector from any other (tested).
+**Acceptance:** the same seed always produces the same sector (tested). Four connected roads are generated per sector, every road meets the street graph, all roads are straight and axis-aligned, and roads continue across sector borders. Inside roads are `#222222`, ground is `#777777`, and roads and buildings have no outlines. Walking the road graph reaches any sector from any other (tested).
 
-### P2: Buildings and Shadows
+### P2: Buildings and Shadows (implemented; awaiting on-screen review)
 **Tasks**
-- Buildings are placed in blocks with varied footprints and heights. The view is from above, so only rooftop outlines are drawn.
+- Buildings are placed in blocks with varied footprints and heights. The view is from above, with solid rooftop fills and no building outlines.
 - Fixed light: the shadow is cast at 45° to the ground, with length proportional to height. Shadows are dark translucent polygons drawn on the ground layer, under the roofs.
-- Shadows are also cast by the tumbler, wrecks, rubble and NPCs (lower heights).
+- P2 buildings cast shadows first. P3/P6 can reuse `buildingShadowOffset` for the tumbler and NPCs.
+- The ground grid remains a toggleable square-cell color field; no cell or sector outline lines are drawn.
 - Draw order: ground, debris, shadows, roofs and vehicles, then snow (P5).
 
 **Acceptance:** shadows line up at 45° for every object (tested for the offset direction). Visual check: a clear shadow for each building.

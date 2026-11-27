@@ -1,6 +1,6 @@
 #include "render/LineBatch.h"
 
-#include "core/Log.h"
+
 
 #include <glm/gtc/type_ptr.hpp>
 
@@ -66,6 +66,27 @@ void main() {
 }
 )";
 
+const char* kFillVertexSrc = R"(#version 330 core
+layout(location = 0) in vec2 i_pos;
+layout(location = 1) in vec4 i_color;
+uniform mat3 u_view;
+uniform vec2 u_viewport;
+out vec4 v_color;
+void main() {
+    vec2 p = (u_view * vec3(i_pos, 1.0)).xy;
+    vec2 ndc = vec2(p.x / u_viewport.x * 2.0 - 1.0,
+                    1.0 - p.y / u_viewport.y * 2.0);
+    gl_Position = vec4(ndc, 0.0, 1.0);
+    v_color = i_color;
+}
+)";
+
+const char* kFillFragmentSrc = R"(#version 330 core
+in vec4 v_color;
+out vec4 o_color;
+void main() { o_color = v_color; }
+)";
+
 } // namespace
 
 bool LineBatch::init() {
@@ -89,14 +110,32 @@ bool LineBatch::init() {
 
     glBindVertexArray(0);
     instances_.reserve(kMaxInstancesPerFlush);
+
+    if (!fillProgram_.build("polygons", kFillVertexSrc, kFillFragmentSrc)) return false;
+    uFillView_ = fillProgram_.uniform("u_view");
+    uFillViewport_ = fillProgram_.uniform("u_viewport");
+    glGenVertexArrays(1, &fillVao_);
+    glGenBuffers(1, &fillVbo_);
+    glBindVertexArray(fillVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, fillVbo_);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(FillVertex), reinterpret_cast<void*>(0));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(FillVertex), reinterpret_cast<void*>(8));
+    glBindVertexArray(0);
+    fillVertices_.reserve(65536);
     return true;
 }
 
 void LineBatch::shutdown() {
     if (vbo_) glDeleteBuffers(1, &vbo_);
     if (vao_) glDeleteVertexArrays(1, &vao_);
+    if (fillVbo_) glDeleteBuffers(1, &fillVbo_);
+    if (fillVao_) glDeleteVertexArrays(1, &fillVao_);
     vbo_ = vao_ = 0;
+    fillVbo_ = fillVao_ = 0;
     program_.destroy();
+    fillProgram_.destroy();
 }
 
 void LineBatch::begin(int viewportW, int viewportH, float widthScale) {
@@ -106,6 +145,7 @@ void LineBatch::begin(int viewportW, int viewportH, float widthScale) {
     last_ = current_;
     current_ = Stats{};
     instances_.clear();
+    fillVertices_.clear();
 }
 
 void LineBatch::end() { flush(); }
@@ -119,6 +159,29 @@ void LineBatch::setView(const glm::mat3& view) {
 void LineBatch::line(glm::vec2 a, glm::vec2 b, const glm::vec4& c, float width) {
     if (instances_.size() >= kMaxInstancesPerFlush) flush();
     instances_.push_back({a.x, a.y, b.x, b.y, c.r, c.g, c.b, c.a, width * widthScale_});
+}
+
+void LineBatch::polygon(const std::vector<glm::vec2>& points, const glm::vec4& color) {
+    if (points.size() < 3) return;
+    flush();
+    fillVertices_.clear();
+    for (std::size_t i = 1; i + 1 < points.size(); ++i) {
+        fillVertices_.push_back({points[0].x, points[0].y, color.r, color.g, color.b, color.a});
+        fillVertices_.push_back({points[i].x, points[i].y, color.r, color.g, color.b, color.a});
+        fillVertices_.push_back({points[i + 1].x, points[i + 1].y, color.r, color.g, color.b, color.a});
+    }
+
+    fillProgram_.use();
+    glUniformMatrix3fv(uFillView_, 1, GL_FALSE, glm::value_ptr(view_));
+    glUniform2f(uFillViewport_, viewport_.x, viewport_.y);
+    glBindVertexArray(fillVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, fillVbo_);
+    glBufferData(GL_ARRAY_BUFFER,
+                 static_cast<GLsizeiptr>(fillVertices_.size() * sizeof(FillVertex)),
+                 fillVertices_.data(), GL_STREAM_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(fillVertices_.size()));
+    glBindVertexArray(0);
+    ++current_.drawCalls;
 }
 
 void LineBatch::polyline(const Polyline& path, const glm::mat3& model, const glm::vec4& color,

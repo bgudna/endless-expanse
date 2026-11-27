@@ -22,6 +22,13 @@ bool sameSector(const Sector& a, const Sector& b) {
         return false;
     for (std::size_t i = 0; i < a.roads.size(); ++i)
         if (!sameRoad(a.roads[i], b.roads[i])) return false;
+    if (a.buildings.size() != b.buildings.size()) return false;
+    for (std::size_t i = 0; i < a.buildings.size(); ++i) {
+        const Building& p = a.buildings[i];
+        const Building& q = b.buildings[i];
+        if (p.pos != q.pos || p.halfSize != q.halfSize || p.height != q.height || p.variant != q.variant)
+            return false;
+    }
     for (std::size_t i = 0; i < a.objects.size(); ++i) {
         const SectorObject& p = a.objects[i];
         const SectorObject& q = b.objects[i];
@@ -105,6 +112,42 @@ TEST_CASE("P1 lane positions continue across sector borders") {
                               return n.from.y == n.to.y && n.from.y == road.from.y;
                           }) != left.roads.end());
         }
+}
+
+TEST_CASE("P2 buildings are deterministic and kept out of roads") {
+    for (int y = -3; y <= 3; ++y)
+        for (int x = -3; x <= 3; ++x) {
+            const Sector a = generateSector(27, {x, y});
+            const Sector b = generateSector(27, {x, y});
+            CHECK(sameSector(a, b));
+            CHECK(a.buildings.size() >= 1);
+            CHECK(a.buildings.size() <= 27);
+
+            for (const Building& building : a.buildings) {
+                CHECK(building.height >= 180.0f);
+                CHECK(building.height <= 650.0f);
+                CHECK(building.variant >= 0);
+                CHECK(building.variant < kShapeVariants);
+                CHECK(std::abs(building.pos.x) <= kSectorHalf);
+                CHECK(std::abs(building.pos.y) <= kSectorHalf);
+                for (const RoadSegment& road : a.roads) {
+                    if (road.from.x == road.to.x)
+                        CHECK(std::abs(building.pos.x - road.from.x) >=
+                              road.halfWidth + building.halfSize.x);
+                    else
+                        CHECK(std::abs(building.pos.y - road.from.y) >=
+                              road.halfWidth + building.halfSize.y);
+                }
+            }
+        }
+}
+
+TEST_CASE("P2 building shadows point down-right at 45 degrees") {
+    Building b{.pos = {100.0f, 200.0f}, .halfSize = {50.0f, 40.0f}, .height = 400.0f, .variant = 0};
+    const glm::vec2 shadow = buildingShadowOffset(b);
+    CHECK(shadow.x == doctest::Approx(300.0f));
+    CHECK(shadow.y == doctest::Approx(300.0f));
+    CHECK(shadow.x == doctest::Approx(shadow.y));
 }
 
 TEST_CASE("P1 debris stays outside roads") {
