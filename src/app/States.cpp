@@ -28,6 +28,9 @@ constexpr float kDragThreshold = 4.0f;
 constexpr float kZoomPerWheelTick = 1.15f;
 constexpr float kSpinnerSpeed = 1.8f;
 constexpr float kShipScale = 28.0f;
+constexpr int kMenuStarCount = 220;
+constexpr float kMenuStarSpeed = 120.0f; // pixels per second for the farthest stars
+constexpr float kMenuStreakLength = 14.0f;
 
 constexpr float kShipIconPixels = 9.0f; // minimum on-screen size of the ship
 constexpr float kPickPixels = 10.0f;    // click tolerance around objects
@@ -68,7 +71,12 @@ void BootState::render(double) {}
 
 // ---- Main menu ----------------------------------------------------------
 MainMenuState::MainMenuState(Renderer& r)
-    : r_(r), ship_(shapes::ship()), shipSpinners_(shapes::shipSpinners()) {}
+    : r_(r), ship_(shapes::ship()), shipSpinners_(shapes::shipSpinners()) {
+    Random rng(777);
+    for (int i = 0; i < kMenuStarCount; ++i)
+        stars_.push_back({{rng.nextFloat(), rng.nextFloat()}, rng.range(0.3f, 1.0f),
+                          rng.range(0.4f, 1.0f)});
+}
 
 void MainMenuState::handleInput(const InputState& input, StateStack& stack) {
     if (input.pressed[InputState::Left]) stack.replace(std::make_unique<PlayingState>(r_));
@@ -79,12 +87,29 @@ void MainMenuState::update(double dt, StateStack&) {
     time_ += dt;
 }
 
+void MainMenuState::drawStarfield(double t) {
+    // The ship holds still while the starfield streams past it along one heading.
+    const glm::vec2 drift = glm::normalize(glm::vec2(0.35f, 0.94f));
+    const glm::dvec2 vp(r_.logicalSize());
+    LineBatch& lines = r_.lines();
+    for (const Star& s : stars_) {
+        const glm::dvec2 raw = glm::dvec2(s.unitPos) * vp -
+                               glm::dvec2(drift) * (t * static_cast<double>(s.depth * kMenuStarSpeed));
+        const glm::vec2 head(static_cast<float>(std::fmod(std::fmod(raw.x, vp.x) + vp.x, vp.x)),
+                             static_cast<float>(std::fmod(std::fmod(raw.y, vp.y) + vp.y, vp.y)));
+        const glm::vec2 tail = head + drift * (kMenuStreakLength * (0.4f + s.depth));
+        lines.line(head, tail, colors::scaled(colors::white, s.brightness * (0.3f + 0.5f * s.depth)),
+                   1.0f + s.depth * 1.5f);
+    }
+}
+
 void MainMenuState::render(double alpha) {
     const double t = prevTime_ + (time_ - prevTime_) * alpha;
     const glm::vec2 size = r_.logicalSize();
     const glm::vec2 center = size * 0.5f;
 
     r_.lines().setView(r_.screenView());
+    drawStarfield(t);
     const glm::vec2 shipPos = center + glm::vec2(0.0f, 20.0f);
     r_.lines().shape(ship_, Transform2D{.position = shipPos,
                                         .rotation = 0.0f,

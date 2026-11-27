@@ -44,9 +44,18 @@ public:
     void render(double alpha) override;
 
 private:
+    struct Star {
+        glm::vec2 unitPos; // position within the screen, 0..1
+        float depth;       // scroll factor; nearer stars move faster and streak longer
+        float brightness;
+    };
+
+    void drawStarfield(double t);
+
     Renderer& r_;
     VectorShape ship_; 
     VectorShape shipSpinners_;
+    std::vector<Star> stars_;
     double time_ = 0.0;
     double prevTime_ = 0.0;
 };
