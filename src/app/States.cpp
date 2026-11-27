@@ -27,7 +27,7 @@ constexpr float kMinDrawPixels = 0.6f;   // rocks/debris smaller than this are n
 constexpr float kDragThreshold = 4.0f;
 constexpr float kZoomPerWheelTick = 1.15f;
 constexpr float kShipScale = 28.0f;
-constexpr float kOrbitRadius = 120.0f; // how far the ship circles a right-clicked point
+
 constexpr float kShipIconPixels = 9.0f; // minimum on-screen size of the ship
 constexpr float kPickPixels = 10.0f;    // click tolerance around objects
 constexpr double kDoubleClickSeconds = 0.35;
@@ -323,7 +323,7 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
 
     const glm::vec2 delta(input.deltaX, input.deltaY);
 
-    // Left button: a short click selects (double-click flies there); a drag pans.
+    // Left button: a short click selects (double-click flies to the point and stops); a drag pans.
     if (input.pressed[InputState::Left] && !ev.consumedMouse) {
         leftOnWorld_ = true;
         leftTravel_ = 0.0f;
@@ -342,8 +342,13 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
             sim_.setTarget(selection_.kind == Selection::Kind::Alien ? selection_.alienId : -1);
             const bool doubleClick = simTime_ - lastClickTime_ < kDoubleClickSeconds &&
                                      glm::length(mouse_ - lastClickPos_) < kDoubleClickDistance;
-            if (doubleClick && hasSelection()) startOrbit();
-            lastClickTime_ = doubleClick ? -10.0 : simTime_;
+            if (doubleClick && sim_.playerAlive()) {
+                orbiting_ = false;
+                sim_.player().setDestination(camera_.current().screenToWorld(mouse_));
+                lastClickTime_ = -10.0;
+            } else {
+                lastClickTime_ = simTime_;
+            }
             lastClickPos_ = mouse_;
         }
         leftOnWorld_ = false;
@@ -358,12 +363,12 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
         follow_ = false;
     }
 
-    // Right button: fly to the clicked point and circle it; hold it to keep steering toward the cursor.
+    // Right button: fly to the clicked point and stop there; hold it to keep retargeting.
     if (input.pressed[InputState::Right] && !ev.consumedMouse) rightOnWorld_ = true;
     if (!input.down[InputState::Right]) rightOnWorld_ = false;
     if (rightOnWorld_ && sim_.playerAlive()) {
         orbiting_ = false;
-        sim_.player().setOrbitDestination(camera_.current().screenToWorld(mouse_), kOrbitRadius);
+        sim_.player().setDestination(camera_.current().screenToWorld(mouse_));
     }
 
     // Wheel zoom: around the ship while following, otherwise toward the cursor.

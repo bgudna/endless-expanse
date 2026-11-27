@@ -224,6 +224,21 @@ TEST_CASE("autopilot can retarget in mid-flight and still arrives") {
     CHECK(glm::length(s.position() - target) <= 4.0f + 1e-3f);
 }
 
+TEST_CASE("switching from orbit to a point destination stops at the point") {
+    Ship s;
+    s.teleport({0.0f, 0.0f}, 0.0f);
+    s.setOrbitDestination({500.0f, 0.0f}, 120.0f);
+    for (int i = 0; i < 60 * 5; ++i) s.update(kDt);
+    REQUIRE(s.orbiting());
+
+    const glm::vec2 point(-400.0f, 600.0f);
+    s.setDestination(point);
+    CHECK_FALSE(s.orbiting());
+    flyToDestination(s, 120.0);
+    CHECK_FALSE(s.hasDestination());
+    CHECK(glm::length(s.position() - point) <= 4.0f + 1e-3f);
+}
+
 TEST_CASE("clearing the destination lets drag assist take over") {
     Ship s;
     s.teleport({0.0f, 0.0f}, 0.0f);

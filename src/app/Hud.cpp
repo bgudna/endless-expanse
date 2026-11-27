@@ -1,6 +1,6 @@
 #include "app/Hud.h"
 
-#include "camera/Camera2D.h"
+
 #include "vector/StrokeFont.h"
 
 #include <algorithm>
@@ -148,7 +148,7 @@ void Hud::render(Renderer& r, const HudState& state) const {
     r.drawText(buf, {kMargin, screen_.y - kMargin - kButtonHeight - 22.0f}, 11.0f,
                colors::scaled(colors::amber, 0.8f), 1.2f);
 
-    r.drawTextCentered("WHEEL: ZOOM   LEFT-DRAG: PAN   RIGHT-CLICK: GO   CLICK: SELECT   DOUBLE-CLICK: FLY TO",
+    r.drawTextCentered("WHEEL: ZOOM   LEFT-DRAG: PAN   RIGHT-CLICK: GO   CLICK: SELECT   DOUBLE-CLICK: FLY TO & STOP",
                        {screen_.x * 0.5f, 26.0f}, 11.0f, colors::scaled(colors::white, 0.5f), 1.2f);
 
     if (!state.info.empty())
