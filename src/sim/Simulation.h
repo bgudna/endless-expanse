@@ -62,6 +62,8 @@ public:
         lo_ = lo;
         hi_ = hi;
     }
+    // Visible world rectangle (origin-relative). Ships are never spawned, nor removed, inside it.
+    void setViewRect(glm::vec2 a, glm::vec2 b);
 
     // ---- player ----
     Ship& player() { return player_; }
@@ -111,6 +113,9 @@ public:
     // nothing could be spawned.
     bool startEncounter(EncounterKind kind);
     int encountersStarted() const { return encountersStarted_; }
+    // Ships spawned by the ambient traffic maintainer / by encounters.
+    int ambientCount() const;
+    int encounterCount() const;
     int encountersOfKind(EncounterKind k) const { return perKind_[static_cast<std::size_t>(k)]; }
     int kills() const { return kills_; }
     double time() const { return time_; }
@@ -139,7 +144,10 @@ private:
     void updateAliensAndCleanup(double dt);
     void rebaseOrigin();
     const AlienType* pickType(Role role, float difficulty);
-    AlienShip& spawnAlien(const AlienType& type, glm::vec2 pos, int encounterId);
+    AlienShip* spawnAlien(const AlienType& type, glm::vec2 pos, int encounterId);
+    void maintainAmbientTraffic();
+    bool inView(glm::vec2 p, float pad) const;
+    bool offscreenAlong(glm::vec2 from, float angle, float dist, float maxDist, glm::vec2& out) const;
     float difficulty() const;
     void emit(SimEventType type, glm::vec2 pos, float value, std::string text = {});
     void message(std::string text) { emit(SimEventType::Message, player_.position(), 0.0f, std::move(text)); }
@@ -172,6 +180,8 @@ private:
     int target_ = -1;
     int hailingId_ = -1;
     bool weaponsFree_ = false;
+    glm::vec2 viewLo_{0.0f}, viewHi_{0.0f};
+    bool hasView_ = false;
 
     glm::vec2 pendingShift_{0.0f};
     std::vector<SimEvent> events_;

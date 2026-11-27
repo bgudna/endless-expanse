@@ -436,6 +436,8 @@ void PlayingState::update(double dt, StateStack&) {
     SectorCoord lo, hi;
     visibleRange(camera_.current(), lo, hi);
     sim_.setStreamBox(lo, hi);
+    const CameraView view = camera_.current();
+    sim_.setViewRect(view.screenToWorld({0.0f, 0.0f}), view.screenToWorld(view.viewport));
     updateOrbit();
     sim_.update(dt);
 

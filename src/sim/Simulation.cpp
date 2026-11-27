@@ -24,6 +24,9 @@ constexpr float kHoleDamagePerSecond = 30.0f;
 constexpr std::size_t kMaxQueuedEvents = 1024;
 constexpr float kTradeHullBonus = 30.0f;    // placeholder reward until M8 adds resources
 constexpr float kRescueHullBonus = 15.0f;
+constexpr int kAmbientEncounter = 0; // encounterId of ambient traffic, not part of an encounter
+constexpr float kSpawnMargin = 200.0f; // nothing is spawned or removed within this distance of the screen
+constexpr float kSpawnStep = 250.0f;   // how far to push a spawn point out when it is on screen
 
 glm::vec2 unit(glm::vec2 v, glm::vec2 fallback = {1.0f, 0.0f}) {
     const float l = glm::length(v);
@@ -290,7 +293,10 @@ void Simulation::updateAliensAndCleanup(double dt) {
             continue;
         }
         const bool engaged = a.hostile();
-        if ((dist > limit && (a.leaving || !engaged)) || dist > limit * 1.5f) {
+        const bool far = (dist > limit && (a.leaving || !engaged)) || dist > limit * 1.5f ||
+                         (a.encounterId == kAmbientEncounter && dist > director_.config().ambientRange);
+        // Far ships are only removed once off screen, so nothing vanishes in view either.
+        if (far && !inView(a.body.position(), kSpawnMargin)) {
             if (target_ == a.id) target_ = -1;
             if (hailingId_ == a.id) hailingId_ = -1;
             continue;
@@ -313,12 +319,67 @@ void Simulation::updateAliensAndCleanup(double dt) {
     }
 }
 
-AlienShip& Simulation::spawnAlien(const AlienType& type, glm::vec2 pos, int encounterId) {
+
+int Simulation::ambientCount() const {
+    int n = 0;
+    for (const AlienShip& a : aliens_)
+        if (a.encounterId == kAmbientEncounter) ++n;
+    return n;
+}
+
+int Simulation::encounterCount() const {
+    int n = 0;
+    for (const AlienShip& a : aliens_)
+        if (a.encounterId != kAmbientEncounter) ++n;
+    return n;
+}
+
+void Simulation::setViewRect(glm::vec2 a, glm::vec2 b) {
+    viewLo_ = glm::min(a, b);
+    viewHi_ = glm::max(a, b);
+    hasView_ = true;
+}
+
+bool Simulation::inView(glm::vec2 p, float pad) const {
+    return hasView_ && p.x >= viewLo_.x - pad && p.x <= viewHi_.x + pad && p.y >= viewLo_.y - pad &&
+           p.y <= viewHi_.y + pad;
+}
+
+// Pushes a spawn point out along a bearing until it is off screen, no further than maxDist.
+bool Simulation::offscreenAlong(glm::vec2 from, float angle, float dist, float maxDist, glm::vec2& out) const {
+    const glm::vec2 dir = fromAngle(angle);
+    for (float d = dist; d <= maxDist; d += kSpawnStep) {
+        out = from + dir * d;
+        if (!inView(out, kSpawnMargin)) return true;
+    }
+    return false;
+}
+
+// Keeps a few harmless passers drifting around the ship so the space it flies through is never
+// empty. They are not scripted, so they never hail or attack unless provoked.
+void Simulation::maintainAmbientTraffic() {
+    const DirectorConfig& cfg = director_.config();
+    if (ambientCount() >= cfg.ambientTraffic) return;
+    const AlienType* type = pickType(Role::Passer, difficulty());
+    if (!type) return;
+    const glm::vec2 pp = player_.position();
+    const float base = player_.speed() > 60.0f ? std::atan2(player_.velocity().y, player_.velocity().x)
+                                               : rng_.range(-kPi, kPi);
+    const float angle = base + rng_.range(-1.6f, 1.6f);
+    const float dist = rng_.range(cfg.spawnDistMin, cfg.spawnDistMax);
+    glm::vec2 spot;
+    if (offscreenAlong(pp, angle, dist, cfg.ambientRange - 100.0f, spot))
+        spawnAlien(*type, spot, kAmbientEncounter);
+}
+
+// Returns null (and spawns nothing) if the position is on screen.
+AlienShip* Simulation::spawnAlien(const AlienType& type, glm::vec2 pos, int encounterId) {
+    if (inView(pos, kSpawnMargin)) return nullptr;
     aliens_.emplace_back(nextAlienId_++, &type, rng_.nextU64());
     AlienShip& a = aliens_.back();
     a.encounterId = encounterId;
     a.body.teleport(pos, rng_.range(-kPi, kPi));
-    return a;
+    return &a;
 }
 
 float Simulation::difficulty() const {
@@ -356,7 +417,7 @@ bool Simulation::startEncounter(EncounterKind kind) {
     if (!pickType(role, diff)) return false;
 
     const DirectorConfig& cfg = director_.config();
-    const int room = cfg.maxAliens - static_cast<int>(aliens_.size());
+    const int room = cfg.maxAliens - encounterCount();
     if (room <= 0) return false;
 
     const int id = nextEncounterId_++;
@@ -366,17 +427,22 @@ bool Simulation::startEncounter(EncounterKind kind) {
                                                : rng_.range(-kPi, kPi);
     const float angle = base + rng_.range(-1.0f, 1.0f);
     const float dist = rng_.range(cfg.spawnDistMin, cfg.spawnDistMax);
-    const glm::vec2 spawn = pp + fromAngle(angle) * dist;
+    glm::vec2 spawn;
+    if (!offscreenAlong(pp, angle, dist, cfg.despawnDistance - 500.0f, spawn)) return false;
 
+    int spawned = 0;
     switch (kind) {
     case EncounterKind::Hostile: {
         const int count = std::min(room, 1 + static_cast<int>(rng_.nextFloat() * (1.0f + (diff - 1.0f) * 2.0f)));
         for (int i = 0; i < std::min(count, 4); ++i) {
             const AlienType* t = pickType(role, diff);
-            AlienShip& a = spawnAlien(*t, spawn + fromAngle(rng_.range(0.0f, 2.0f * kPi)) * rng_.range(0.0f, 200.0f), id);
-            a.scriptedGoal = true;
-            a.body.setDestination(pp);
+            AlienShip* a = spawnAlien(*t, spawn + fromAngle(rng_.range(0.0f, 2.0f * kPi)) * rng_.range(0.0f, 200.0f), id);
+            if (!a) continue;
+            ++spawned;
+            a->scriptedGoal = true;
+            a->body.setDestination(pp);
         }
+        if (spawned == 0) return false;
         message("UNKNOWN CONTACTS APPROACHING");
         break;
     }
@@ -386,24 +452,29 @@ bool Simulation::startEncounter(EncounterKind kind) {
         for (int i = 0; i < count; ++i) {
             const AlienType* t = pickType(role, diff);
             const float a = start + 2.0f * kPi * static_cast<float>(i) / static_cast<float>(count);
-            AlienShip& ship = spawnAlien(*t, pp + fromAngle(a) * rng_.range(700.0f, 900.0f), id);
-            ship.setState(AiState::Pursue);
+            AlienShip* ship = spawnAlien(*t, pp + fromAngle(a) * rng_.range(700.0f, 900.0f), id);
+            if (!ship) continue;
+            ++spawned;
+            ship->setState(AiState::Pursue);
         }
+        if (spawned == 0) return false;
         message("AMBUSH! HOSTILES CLOSING FAST");
         break;
     }
     case EncounterKind::Trade: {
-        AlienShip& a = spawnAlien(*pickType(role, diff), spawn, id);
-        a.scriptedGoal = true;
-        a.body.setDestination(pp);
+        AlienShip* a = spawnAlien(*pickType(role, diff), spawn, id);
+        if (!a) return false;
+        a->scriptedGoal = true;
+        a->body.setDestination(pp);
         message("INCOMING VESSEL, NO WEAPONS LOCK");
         break;
     }
     case EncounterKind::Distress: {
-        const glm::vec2 pos = pp + fromAngle(angle) * (dist + 500.0f);
-        spawnAlien(*pickType(role, diff), pos, id); // state Idle (set by the constructor)
+        const float far = glm::length(spawn - pp) + 500.0f;
+        const glm::vec2 pos = pp + fromAngle(angle) * far;
+        if (!spawnAlien(*pickType(role, diff), pos, id)) return false; // state Idle (set by the constructor)
         char buf[96];
-        std::snprintf(buf, sizeof buf, "DISTRESS CALL, SOURCE %.0f UNITS AWAY", static_cast<double>(dist + 500.0f));
+        std::snprintf(buf, sizeof buf, "DISTRESS CALL, SOURCE %.0f UNITS AWAY", static_cast<double>(far));
         message(buf);
         break;
     }
@@ -414,10 +485,13 @@ bool Simulation::startEncounter(EncounterKind kind) {
         const int count = std::min(room, 2 + static_cast<int>(rng_.nextFloat() * 3.0f));
         for (int i = 0; i < count; ++i) {
             const glm::vec2 start = spawn + unit(perp) * rng_.range(-500.0f, 500.0f) + unit(toPlayer) * rng_.range(-300.0f, 300.0f);
-            AlienShip& a = spawnAlien(*pickType(role, diff), start, id);
-            a.scriptedGoal = true;
-            a.body.setDestination(start + toPlayer * 2.2f + unit(perp) * 400.0f);
+            AlienShip* a = spawnAlien(*pickType(role, diff), start, id);
+            if (!a) continue;
+            ++spawned;
+            a->scriptedGoal = true;
+            a->body.setDestination(start + toPlayer * 2.2f + unit(perp) * 400.0f);
         }
+        if (spawned == 0) return false;
         message("VESSELS ON A PASSING COURSE");
         break;
     }
@@ -440,6 +514,10 @@ void Simulation::rebaseOrigin() {
     player_.shiftOrigin(shift);
     for (AlienShip& a : aliens_) a.body.shiftOrigin(shift);
     for (Projectile& pr : projectiles_) pr.pos += shift;
+    if (hasView_) {
+        viewLo_ += shift;
+        viewHi_ += shift;
+    }
     pendingShift_ += shift;
 }
 
@@ -493,8 +571,9 @@ void Simulation::update(double dt) {
 
     if (playerAlive_) {
         EncounterKind kind = EncounterKind::PassBy;
-        const bool active = !aliens_.empty();
+        const bool active = encounterCount() > 0;
         if (director_.update(dt, active, kind)) startEncounter(kind);
+        maintainAmbientTraffic();
     }
 }
 

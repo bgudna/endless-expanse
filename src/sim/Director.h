@@ -16,7 +16,9 @@ struct DirectorConfig {
     float minQuiet = 15.0f;      // hard floor: never sooner than this after one ends
     float jitter = 0.4f;         // gap is avgInterval * [1 - jitter, 1 + jitter]
     float afterCombatScale = 1.3f; // breather after a fight
-    int maxAliens = 9;           // alive at once (also stops new encounters)
+    int ambientTraffic = 8;      // passers kept drifting near the ship at all times, outside encounters
+    float ambientRange = 3000.0f; // ambient ships further than this are removed and replaced nearby
+    int maxAliens = 9;           // cap on ships spawned by encounters at once
     float spawnDistMin = 1400.0f;
     float spawnDistMax = 2000.0f;
     float despawnDistance = 6000.0f;

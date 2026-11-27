@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <fstream>
+#include <set>
 #include <sstream>
 
 using namespace ee;
@@ -295,11 +296,16 @@ TEST_CASE("player shoots and destroys a targeted raider") {
     REQUIRE(!sim.aliens().empty());
     sim.setWeaponsFree(true);
     sim.setGodMode(true);
-    for (int step = 0; step < 60 * 90 && !sim.aliens().empty(); ++step) {
-        if (sim.target() < 0 && !sim.aliens().empty()) sim.setTarget(sim.aliens().front().id);
+    for (int step = 0; step < 60 * 90 && sim.encounterCount() > 0; ++step) {
+        if (sim.target() < 0)
+            for (const AlienShip& a : sim.aliens())
+                if (a.encounterId != 0) { // 0 is ambient traffic, which we leave alone
+                    sim.setTarget(a.id);
+                    break;
+                }
         sim.update(1.0 / 60.0);
     }
-    CHECK(sim.aliens().empty());
+    CHECK(sim.encounterCount() == 0);
     CHECK(sim.kills() >= 2);
 }
 
@@ -310,6 +316,52 @@ TEST_CASE("hostile aliens damage the player") {
     for (int step = 0; step < 60 * 20 && sim.vitals().hull + sim.vitals().shield >= total; ++step)
         sim.update(1.0 / 60.0);
     CHECK(sim.vitals().hull + sim.vitals().shield < total);
+}
+
+TEST_CASE("ambient traffic: flying through space always has ships nearby") {
+    Simulation sim(5, loadRealTypes());
+    sim.setGodMode(true);
+    sim.player().setDestination({40000.0f, 0.0f});
+    const double dt = 1.0 / 60.0;
+    int failures = 0;
+    for (int step = 1; step <= 180 * 60; ++step) {
+        sim.update(dt);
+        if (step < 5 * 60 || step % 30 != 0) continue;
+        const glm::vec2 pp = sim.player().position();
+        int nearby = 0;
+        for (const AlienShip& a : sim.aliens())
+            if (glm::length(a.body.position() - pp) < 2500.0f) ++nearby;
+        if (nearby < 3) ++failures;
+    }
+    CHECK(failures == 0);
+}
+
+TEST_CASE("ships never pop into existence inside the view") {
+    Simulation sim(9, loadRealTypes());
+    sim.setGodMode(true);
+    sim.player().setDestination({30000.0f, 0.0f});
+    const EncounterKind kinds[] = {EncounterKind::Hostile, EncounterKind::Ambush, EncounterKind::Trade,
+                                   EncounterKind::Distress, EncounterKind::PassBy};
+    std::set<int> known;
+    int popped = 0;
+    const double dt = 1.0 / 60.0;
+    for (int step = 1; step <= 120 * 60; ++step) {
+        const glm::vec2 pp = sim.player().position();
+        const glm::vec2 lo = pp - glm::vec2(2500.0f), hi = pp + glm::vec2(2500.0f);
+        sim.setViewRect(lo, hi);
+        if (step % 900 == 0) sim.startEncounter(kinds[(step / 900) % 5]);
+        sim.update(dt);
+        // The view is re-anchored when the origin rebases, so compare in the new frame.
+        const glm::vec2 shift = sim.takeOriginShift();
+        const glm::vec2 l = lo + shift, h = hi + shift;
+        for (const AlienShip& a : sim.aliens()) {
+            if (!known.insert(a.id).second) continue;
+            const glm::vec2 p = a.body.position();
+            if (p.x >= l.x && p.x <= h.x && p.y >= l.y && p.y <= h.y) ++popped;
+        }
+    }
+    CHECK(known.size() > 10);
+    CHECK(popped == 0);
 }
 
 TEST_CASE("headless soak: 10 minutes of simulated play, several seeds") {
@@ -366,7 +418,7 @@ TEST_CASE("headless soak: 10 minutes of simulated play, several seeds") {
         }
         CHECK(sim.encountersStarted() >= 5);
         CHECK(sim.encountersStarted() <= 600 / 10 + 1);
-        CHECK(maxAliens <= static_cast<std::size_t>(cfg.maxAliens));
+        CHECK(maxAliens <= static_cast<std::size_t>(cfg.maxAliens + cfg.ambientTraffic));
         CHECK(maxProjectiles < 500);
         CHECK(eventsSeen > 10);
         CHECK(sim.playerAlive());
