@@ -19,8 +19,8 @@ The first configure fetches doctest and glm from GitHub. Other platforms need an
 | Action | Result |
 |---|---|
 | Left-click on the main menu | Start the demo scene |
-| Double-click the map or a point | Fly to that point and stop there (autopilot: turn, thrust, coast, flip, brake) |
-| Right-click or hold the right button | Fly to the clicked point and stop there |
+| Double-click the map or a point | Fly along a curved route to that point and stop there without turning around to brake |
+| Right-click or hold the right button | Fly along a curved route to the clicked point and stop there without turning around to brake |
 | Left-click an object | Select it (info shown at left) |
 | Double-click an object | Fly to the clicked point and stop; use the ORBIT button to circle it |
 | Left-click an object, then ORBIT | Circle it, 50 units off its surface. The orbit follows moving ships. Selecting something else does not end it |

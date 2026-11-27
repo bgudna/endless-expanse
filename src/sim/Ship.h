@@ -36,18 +36,25 @@ public:
         dest_ = world;
         hasDest_ = true;
         orbit_ = false;
+        curved_ = false;
         orbitCenterVel_ = {0.0f, 0.0f};
     }
+    // Player route: a smooth quadratic bend that still finishes exactly at `world`.
+    void setCurvedDestination(glm::vec2 world);
     // Fly to the circle of `radius` around `center` and keep circling it until the
     // destination is changed or cleared. `centerVelocity` lets the orbit follow a moving body.
     void setOrbitDestination(glm::vec2 center, float radius, glm::vec2 centerVelocity = {0.0f, 0.0f});
     void clearDestination() {
         hasDest_ = false;
         orbit_ = false;
+        curved_ = false;
     }
     bool hasDestination() const { return hasDest_; }
     bool orbiting() const { return hasDest_ && orbit_; }
+    bool curvedDestination() const { return hasDest_ && curved_ && !orbit_; }
+    glm::vec2 curveControl() const { return curveControl_; }
     glm::vec2 destination() const { return dest_; }
+    glm::vec2 curvedPoint(float t) const { return curvePoint(t); }
     float distanceToDestination() const { return hasDest_ ? glm::length(dest_ - pos_) : 0.0f; }
 
     void setDragAssist(bool on) { assist_ = on; }
@@ -65,6 +72,8 @@ public:
         pos_ += delta;
         prevPos_ += delta;
         dest_ += delta;
+        curveControl_ += delta;
+        curveStart_ += delta;
     }
 
     glm::vec2 position() const { return pos_; }
@@ -72,6 +81,7 @@ public:
     float speed() const { return glm::length(vel_); }
     float heading() const { return heading_; }
     bool thrusting() const { return thrusting_; }
+    bool stopping() const { return stopping_; }
     glm::vec2 forward() const { return {std::cos(heading_), std::sin(heading_)}; }
 
     // Previous-step state, for render interpolation.
@@ -82,9 +92,15 @@ public:
 
 private:
     glm::vec2 orbitVelocity(glm::vec2 toDest, float dist);
+    glm::vec2 curvePoint(float t) const;
+    glm::vec2 curveTangent(float t) const;
 
     ShipParams p_;
     glm::vec2 pos_{0.0f}, vel_{0.0f}, prevPos_{0.0f}, dest_{0.0f};
+    glm::vec2 curveStart_{0.0f}, curveControl_{0.0f};
+    float curveLength_ = 0.0f;
+    int curveDir_ = 1;
+    bool curved_ = false;
     float heading_ = 0.0f, prevHeading_ = 0.0f;
     bool hasDest_ = false;
     bool orbit_ = false;
@@ -93,6 +109,7 @@ private:
     int orbitDir_ = 0; // +1 / -1 once an orbit is entered; 0 until then
     bool assist_ = true;
     bool thrusting_ = false;
+    bool stopping_ = false;
 };
 
 } // namespace ee

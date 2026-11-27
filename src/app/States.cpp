@@ -344,7 +344,7 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
                                      glm::length(mouse_ - lastClickPos_) < kDoubleClickDistance;
             if (doubleClick && sim_.playerAlive()) {
                 orbiting_ = false;
-                sim_.player().setDestination(camera_.current().screenToWorld(mouse_));
+                sim_.player().setCurvedDestination(camera_.current().screenToWorld(mouse_));
                 lastClickTime_ = -10.0;
             } else {
                 lastClickTime_ = simTime_;
@@ -368,7 +368,7 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
     if (!input.down[InputState::Right]) rightOnWorld_ = false;
     if (rightOnWorld_ && sim_.playerAlive()) {
         orbiting_ = false;
-        sim_.player().setDestination(camera_.current().screenToWorld(mouse_));
+        sim_.player().setCurvedDestination(camera_.current().screenToWorld(mouse_));
     }
 
     // Wheel zoom: around the ship while following, otherwise toward the cursor.
@@ -414,10 +414,9 @@ void PlayingState::update(double dt, StateStack&) {
     }
 
     const Ship& ship = sim_.player();
-    if (ship.thrusting() && sim_.playerAlive() && !ship.orbiting()) {
-        const glm::vec2 back = -ship.forward();
-        exhaust_.emit(ship.position() + back * (kShipScale * 0.5f));
-    }
+    // No engine trails: P7 retro vector ship movement is trail-free.
+    (void)ship;
+    exhaust_.clear();
     exhaust_.update(fdt);
 
     processEvents();
@@ -514,7 +513,17 @@ void PlayingState::drawDestination(const CameraView& v, double t) {
     // Solid path preview with 40% opacity.
     if (len > 1.0f) {
         const glm::vec4 color = colors::scaled(colors::cyan, 0.4f);
-        lines.line(from, to, color, 1.5f);
+        if (sim_.player().curvedDestination()) {
+            glm::vec2 previous = sim_.player().curvedPoint(0.0f);
+            for (int i = 1; i <= 32; ++i) {
+                const float u = static_cast<float>(i) / 32.0f;
+                const glm::vec2 current = sim_.player().curvedPoint(u);
+                lines.line(previous, current, color, 1.5f);
+                previous = current;
+            }
+        } else {
+            lines.line(from, to, color, 1.5f);
+        }
     }
 
     // Destination marker: a slowly turning diamond with a centre ring.
@@ -717,17 +726,7 @@ void PlayingState::render(double alpha) {
 
     drawDestination(v, t);
 
-    // Engine exhaust: one tail, brightest at the ship and fading toward its far end.
-    if (v.zoom > 0.15f) {
-        const auto& pts = exhaust_.points();
-        for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
-            const glm::vec2& a = pts[i].pos;
-            const glm::vec2& b = pts[i + 1].pos;
-            if (!v.isVisible(a, 10.0f) && !v.isVisible(b, 10.0f)) continue;
-            const float fade = 1.0f - pts[i].age / ExhaustTrail::kLife;
-            lines.line(a, b, colors::scaled(colors::amber, fade), 2.0f);
-        }
-    }
+    // Engine trails are disabled for waypoint flight.
 
     // Ship (interpolated). When zoomed far out it is drawn as an enlarged icon.
     if (sim_.playerAlive()) {

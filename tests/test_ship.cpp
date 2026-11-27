@@ -224,6 +224,55 @@ TEST_CASE("autopilot can retarget in mid-flight and still arrives") {
     CHECK(glm::length(s.position() - target) <= 4.0f + 1e-3f);
 }
 
+TEST_CASE("curved destination follows an arc and arrives exactly") {
+    Ship s;
+    s.teleport({0.0f, 0.0f}, 0.0f);
+    const glm::vec2 target(3000.0f, 800.0f);
+    s.setCurvedDestination(target);
+
+    const glm::vec2 start = s.position();
+    const glm::vec2 end = target;
+    const glm::vec2 chord = end - start;
+    float largestDeviation = 0.0f;
+    for (int i = 0; i < 60 * 40 && s.hasDestination(); ++i) {
+        s.update(kDt);
+        const glm::vec2 rel = s.position() - start;
+        const float chordLength = glm::dot(chord, chord);
+        if (chordLength > 1e-6f) {
+            const float t = std::clamp(glm::dot(rel, chord) / chordLength, 0.0f, 1.0f);
+            const glm::vec2 linePoint = start + chord * t;
+            largestDeviation = std::max(largestDeviation, glm::length(s.position() - linePoint));
+        }
+    }
+
+    INFO("curved final position " << s.position().x << "," << s.position().y
+         << " deviation " << largestDeviation << " target " << target.x << "," << target.y);
+    CHECK_FALSE(s.hasDestination());
+    CHECK(largestDeviation > 80.0f);
+    CHECK(glm::length(s.position() - target) <= 4.0f + 1e-3f);
+}
+
+TEST_CASE("ship keeps its heading while entering the stopping zone") {
+    for (float heading : {0.0f, kPi / 2.0f, kPi, -kPi / 2.0f}) {
+        Ship s;
+        s.teleport({0.0f, 0.0f}, heading);
+        s.setDestination({500.0f, 0.0f});
+
+        float headingBeforeStop = s.heading();
+        bool sawStop = false;
+        for (int i = 0; i < 60 * 30; ++i) {
+            s.update(kDt);
+            if (s.stopping()) {
+                if (!sawStop) headingBeforeStop = s.heading();
+                sawStop = true;
+                CHECK(s.heading() == doctest::Approx(headingBeforeStop));
+            }
+        }
+        CHECK(sawStop);
+        CHECK_FALSE(s.hasDestination());
+    }
+}
+
 TEST_CASE("switching from orbit to a point destination stops at the point") {
     Ship s;
     s.teleport({0.0f, 0.0f}, 0.0f);

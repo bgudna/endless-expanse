@@ -7,6 +7,47 @@
 
 namespace ee {
 
+constexpr float kCoastToStopDistance = 220.0f;
+
+void Ship::setCurvedDestination(glm::vec2 world) {
+    if (curved_ && !orbit_ && glm::length(world - dest_) < 1e-3f)
+        return;
+
+    dest_ = world;
+    curveStart_ = pos_;
+    curveDir_ = -curveDir_;
+    orbit_ = false;
+    curved_ = true;
+    orbitCenterVel_ = {0.0f, 0.0f};
+
+    const glm::vec2 d = dest_ - curveStart_;
+    const float len = glm::length(d);
+    if (len < 50.0f) {
+        curveControl_ = curveStart_ + d * 0.5f;
+        curveLength_ = len;
+    } else {
+        const glm::vec2 dir = d / len;
+        const glm::vec2 normal{-dir.y, dir.x};
+        const float bend = std::clamp(len * 0.18f, 80.0f, 360.0f);
+        curveControl_ = curveStart_ + d * 0.5f + normal * (static_cast<float>(curveDir_) * bend);
+        curveLength_ = len;
+    }
+    hasDest_ = true;
+}
+
+glm::vec2 Ship::curvePoint(float t) const {
+    const float u = 1.0f - t;
+    return curveStart_ * (u * u) + curveControl_ * (2.0f * u * t) + dest_ * (t * t);
+}
+
+glm::vec2 Ship::curveTangent(float t) const {
+    const glm::vec2 tangent =
+        (curveControl_ - curveStart_) * (2.0f * (1.0f - t)) +
+        (dest_ - curveControl_) * (2.0f * t);
+    const float len = glm::length(tangent);
+    return len > 1e-4f ? tangent / len : glm::vec2(0.0f);
+}
+
 void Ship::setOrbitDestination(glm::vec2 center, float radius, glm::vec2 centerVelocity) {
     // Keep the current circling direction while the caller re-issues the same orbit each frame.
     if (!orbit_) orbitDir_ = 0;
@@ -15,6 +56,7 @@ void Ship::setOrbitDestination(glm::vec2 center, float radius, glm::vec2 centerV
     orbitCenterVel_ = centerVelocity;
     hasDest_ = true;
     orbit_ = true;
+    curved_ = false;
 }
 
 void Ship::teleport(glm::vec2 position, float heading) {
@@ -30,6 +72,7 @@ void Ship::update(double dtSeconds) {
     prevPos_ = pos_;
     prevHeading_ = heading_;
     thrusting_ = false;
+    stopping_ = false;
 
     float desiredAngle = heading_;
     float throttle = 0.0f;
@@ -44,6 +87,16 @@ void Ship::update(double dtSeconds) {
             pos_ = dest_;
             vel_ = glm::vec2(0.0f);
             hasDest_ = false;
+        } else if (!orbit_ && dist <= kCoastToStopDistance) {
+            stopping_ = true;
+            // Coast into the point. Do not set desiredAngle or thrust here: freeze the
+            // visual heading and settle the velocity until the ship reaches the point.
+            const glm::vec2 dir = dist > 1e-4f ? toDest / dist : glm::vec2(0.0f);
+            const float aBrake = p_.thrust * p_.brakeFraction;
+            const float stopSpeed = std::min(p_.maxSpeed, std::sqrt(2.0f * aBrake * dist));
+            const glm::vec2 desiredVel = dir * stopSpeed;
+            const float blend = std::clamp(8.0f * dt, 0.0f, 1.0f);
+            vel_ += (desiredVel - vel_) * blend;
         } else {
             glm::vec2 desiredVel;
             if (orbit_ && dist <= orbitRadius_ + p_.orbitEntry) {
@@ -53,7 +106,24 @@ void Ship::update(double dtSeconds) {
                 // `aBrake`; inside `crossover` it becomes linear so the final approach is smooth.
                 // The turn-around time is subtracted from the available distance. An orbit's stop
                 // point is its circle, so the profile brings the ship to the circle at rest.
-                const glm::vec2 dir = dist > 1e-4f ? toDest / dist : glm::vec2(0.0f);
+                glm::vec2 dir = dist > 1e-4f ? toDest / dist : glm::vec2(0.0f);
+                if (curved_ && dist > p_.arriveRadius) {
+                    float nearestProgress = 0.0f;
+                    float nearestDistance = 1e30f;
+                    for (int i = 0; i <= 64; ++i) {
+                        const float t = static_cast<float>(i) / 64.0f;
+                        const glm::vec2 point = curvePoint(t);
+                        const float dPoint = glm::length(pos_ - point);
+                        if (dPoint < nearestDistance) {
+                            nearestDistance = dPoint;
+                            nearestProgress = t;
+                        }
+                    }
+                    if (nearestProgress < 0.92f)
+                        dir = curveTangent(std::clamp(nearestProgress + 0.06f, 0.0f, 1.0f));
+                    else
+                        dir = dist > 1e-4f ? toDest / dist : glm::vec2(0.0f);
+                }
                 const float stopDist = orbit_ ? orbitRadius_ : 0.0f;
                 const float aBrake = p_.thrust * p_.brakeFraction;
                 const float turnLag = glm::length(vel_ - orbitCenterVel_) * (0.75f * kPi / p_.turnRate);
