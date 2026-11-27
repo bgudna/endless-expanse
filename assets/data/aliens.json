@@ -1,5 +1,5 @@
 {
-  "_comment": "role: raider | trader | passer | distress. tint: cyan | amber | phosphor | red | white. shape: 0 dart, 1 claw, 2 cruiser, 3 freighter, 4 saucer. weight: how often the director picks it within its role. min_difficulty: 1 at the start, rising with distance from the start sector. damage 0 means unarmed.",
+  "_comment": "role: raider | trader | passer | distress. tint: cyan | amber | phosphor | red | white. shape: 0 dart, 1 claw, 2 cruiser, 3 freighter, 4 saucer, 5 triangle. weight: how often the director picks it within its role. min_difficulty: 1 at the start, rising with distance from the start sector. damage 0 means unarmed.",
   "aliens": [
     { "id": "scout",    "name": "KRELL SCOUT",   "role": "raider",   "shape": 0, "tint": "red",
       "radius": 16, "max_speed": 380, "thrust": 320, "turn_rate": 3.8,
@@ -17,10 +17,14 @@
       "radius": 24, "max_speed": 200, "thrust": 120, "turn_rate": 1.6,
       "hull": 60, "shield": 20, "damage": 0, "cooldown": 1.0, "range": 0, "projectile_speed": 0,
       "spread": 0.0, "sight": 1500, "weight": 1, "min_difficulty": 1.0 },
-    { "id": "drifter",  "name": "OORAN DRIFTER", "role": "passer",   "shape": 4, "tint": "cyan",
+    { "id": "drifter",  "name": "OORAN DRIFTER", "role": "passer",   "shape": 5, "tint": "cyan",
       "radius": 20, "max_speed": 150, "thrust": 90, "turn_rate": 1.2,
       "hull": 50, "shield": 40, "damage": 5, "cooldown": 0.9, "range": 450, "projectile_speed": 650,
       "spread": 0.1, "sight": 1200, "weight": 1, "min_difficulty": 1.0 },
+    { "id": "courier", "name": "HALVE COURIER", "role": "passer", "shape": 5, "tint": "white",
+      "radius": 16, "max_speed": 260, "thrust": 200, "turn_rate": 2.2,
+      "hull": 30, "shield": 0, "damage": 0, "cooldown": 1.0, "range": 0, "projectile_speed": 0,
+      "spread": 0.0, "sight": 900, "weight": 2, "min_difficulty": 1.0 },
     { "id": "survivor", "name": "DISABLED SHIP", "role": "distress", "shape": 3, "tint": "amber",
       "radius": 18, "max_speed": 60, "thrust": 40, "turn_rate": 1.0,
       "hull": 30, "shield": 0, "damage": 0, "cooldown": 1.0, "range": 0, "projectile_speed": 0,

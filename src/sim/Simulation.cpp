@@ -408,12 +408,17 @@ bool Simulation::startEncounter(EncounterKind kind) {
         break;
     }
     case EncounterKind::PassBy: {
-        AlienShip& a = spawnAlien(*pickType(role, diff), spawn, id);
+        // A small group on parallel lanes, each crossing the player's path.
         const glm::vec2 toPlayer = pp - spawn;
         const glm::vec2 perp{-toPlayer.y, toPlayer.x};
-        a.scriptedGoal = true;
-        a.body.setDestination(spawn + toPlayer * 2.2f + unit(perp) * 400.0f);
-        message("VESSEL ON A PASSING COURSE");
+        const int count = std::min(room, 2 + static_cast<int>(rng_.nextFloat() * 3.0f));
+        for (int i = 0; i < count; ++i) {
+            const glm::vec2 start = spawn + unit(perp) * rng_.range(-500.0f, 500.0f) + unit(toPlayer) * rng_.range(-300.0f, 300.0f);
+            AlienShip& a = spawnAlien(*pickType(role, diff), start, id);
+            a.scriptedGoal = true;
+            a.body.setDestination(start + toPlayer * 2.2f + unit(perp) * 400.0f);
+        }
+        message("VESSELS ON A PASSING COURSE");
         break;
     }
     }

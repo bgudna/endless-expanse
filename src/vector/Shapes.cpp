@@ -139,6 +139,10 @@ VectorShape alien(int kind) {
         open({{0.2f, 0.4f}, {0.2f, -0.4f}}, 0.5f);
         open({{-0.35f, 0.45f}, {-0.35f, -0.45f}}, 0.5f);
         break;
+    case 5: // triangle: the arrowhead hull with a spine, as the player ship used to be
+        closed({{1.0f, 0.0f}, {-0.8f, 0.6f}, {-0.4f, 0.0f}, {-0.8f, -0.6f}});
+        open({{-0.4f, 0.0f}, {0.3f, 0.0f}}, 0.5f);
+        break;
     default: { // saucer: disc with a dome
         s.add(ellipse(24, 1.0f, 0.55f, 0.0f));
         Polyline dome = ellipse(16, 0.4f, 0.25f, 0.0f);

@@ -14,7 +14,7 @@ namespace ee {
 
 namespace {
 constexpr int kStarCount = 500;
-constexpr int kAlienShapes = 5;
+constexpr int kAlienShapes = 6;
 constexpr float kMessageSeconds = 5.5f;
 constexpr int kMaxLoadRadius = 4;      // never keep more than 9x9 sectors around the ship
 

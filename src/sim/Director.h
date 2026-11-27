@@ -11,12 +11,12 @@ const char* encounterKindName(EncounterKind k);
 inline bool isCombat(EncounterKind k) { return k == EncounterKind::Hostile || k == EncounterKind::Ambush; }
 
 struct DirectorConfig {
-    float firstDelay = 20.0f;    // grace period at the start of the game
-    float avgInterval = 75.0f;   // average quiet time between encounters
-    float minQuiet = 25.0f;      // hard floor: never sooner than this after one ends
+    float firstDelay = 12.0f;    // grace period at the start of the game
+    float avgInterval = 45.0f;   // average quiet time between encounters
+    float minQuiet = 15.0f;      // hard floor: never sooner than this after one ends
     float jitter = 0.4f;         // gap is avgInterval * [1 - jitter, 1 + jitter]
     float afterCombatScale = 1.3f; // breather after a fight
-    int maxAliens = 6;           // alive at once (also stops new encounters)
+    int maxAliens = 9;           // alive at once (also stops new encounters)
     float spawnDistMin = 1400.0f;
     float spawnDistMax = 2000.0f;
     float despawnDistance = 6000.0f;

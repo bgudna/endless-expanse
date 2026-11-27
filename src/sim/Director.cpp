@@ -29,7 +29,7 @@ float EncounterDirector::rollGap(bool afterCombat) {
 EncounterKind EncounterDirector::chooseKind() const {
     // Weights; combat is damped right after a fight so the player gets variety.
     const float combatScale = lastWasCombat_ ? 0.3f : 1.0f;
-    const float w[5] = {30.0f * combatScale, 15.0f * combatScale, 20.0f, 15.0f, 20.0f};
+    const float w[5] = {30.0f * combatScale, 15.0f * combatScale, 20.0f, 15.0f, 30.0f};
     float total = 0.0f;
     for (float x : w) total += x;
     float pick = rng_.range(0.0f, total);

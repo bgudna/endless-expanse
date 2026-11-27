@@ -225,9 +225,9 @@ TEST_CASE("director: quiet floor, first delay, and long-run rate") {
     }
     CHECK(first >= cfg.firstDelay);
     CHECK(minGap >= cfg.minQuiet);
-    // Mean gap is avgInterval, stretched by the post-combat breather: expect roughly 36000 / 85.
-    CHECK(count > 330);
-    CHECK(count < 500);
+    // Mean gap is avgInterval, stretched by the post-combat breather: expect roughly 36000 / 51.
+    CHECK(count > 550);
+    CHECK(count < 850);
     CHECK(combat > 0);
     CHECK(combat < count);
 }
