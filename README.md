@@ -24,6 +24,7 @@ The first configure fetches doctest and glm from GitHub. Other platforms need an
 | Left-click an object | Select it (info shown at left) |
 | Double-click an object | Fly to the clicked point and stop; use the ORBIT button to circle it |
 | Left-click an object, then ORBIT | Circle it, 50 units off its surface. The orbit follows moving ships. Selecting something else does not end it |
+| JUMP button (bottom-left) | Interstellar jump: charges for 0.7 s, then moves the ship to a random clear point 40-80 sectors away. Free for now; a resource cost comes later |
 
 | Mouse wheel | Zoom (around the ship while FOLLOW is on, otherwise toward the cursor) |
 | Left-drag or middle-drag | Pan the camera (turns FOLLOW off) |

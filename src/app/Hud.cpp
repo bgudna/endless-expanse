@@ -37,11 +37,12 @@ void Hud::layout(glm::vec2 screenSize, const HudState& state) {
     labels_[Grid] = state.showGrid ? "GRID ON" : "GRID OFF";
     labels_[Weapons] = state.weaponsFree ? "FIRE: FREE" : "FIRE: HOSTILE ONLY";
     labels_[Orbit] = state.orbiting ? "ORBITING" : "ORBIT";
+    labels_[Jump] = "JUMP";
 
     float x = kMargin;
     const float y = screenSize.y - kMargin - kButtonHeight;
     for (int i = 0; i < ButtonCount; ++i) {
-        enabled_[i] = i != Orbit || state.canOrbit;
+        enabled_[i] = (i != Orbit || state.canOrbit) && (i != Jump || state.canJump);
         const float w =
             StrokeFont::measure(labels_[i], kButtonTextHeight).x + 2.0f * kButtonPadding;
         buttons_[i] = {{x, y}, {w, kButtonHeight}};
@@ -80,6 +81,7 @@ HudEvents Hud::handleInput(const InputState& input) {
         case Grid: ev.toggleGrid = true; break;
         case Weapons: ev.toggleWeapons = true; break;
         case Orbit: ev.orbitSelected = true; break;
+        case Jump: ev.jump = true; break;
         default: break;
         }
     }

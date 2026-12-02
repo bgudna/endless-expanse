@@ -16,6 +16,8 @@ namespace {
 constexpr int kStarCount = 500;
 constexpr int kAlienShapes = 6;
 constexpr float kMessageSeconds = 5.5f;
+constexpr float kJumpChargeSeconds = 0.7f;  // rings collapse onto the ship before it jumps
+constexpr float kJumpArrivalSeconds = 0.9f; // ring expands from the arrival point
 constexpr int kMaxLoadRadius = 12;     // covers the whole view at max zoom-out on large windows
 constexpr int kStreamMargin = 1;       // extra sectors loaded around the view so zooming and panning never outrun generation
 
@@ -273,6 +275,7 @@ HudState PlayingState::hudState() const {
     s.dragAssist = ship.dragAssist();
     s.weaponsFree = sim_.weaponsFree();
     s.canOrbit = hasSelection();
+    s.canJump = sim_.playerAlive() && jumpTime_ < 0.0f;
     s.orbiting = orbiting_;
     s.hull = sim_.vitals().hullFraction();
     s.shield = sim_.vitals().shieldFraction();
@@ -349,6 +352,14 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
     if (ev.toggleFollow) follow_ = !follow_;
     if (ev.toggleAssist) sim_.player().setDragAssist(!sim_.player().dragAssist());
     if (ev.orbitSelected) startOrbit();
+    if (ev.jump && sim_.playerAlive() && jumpTime_ < 0.0f) {
+        orbiting_ = false;
+        selection_ = {};
+        sim_.player().clearDestination();
+        jumpTime_ = 0.0f;
+        message_ = "JUMP CHARGING";
+        messageAge_ = 0.0f;
+    }
     if (ev.zoomUnit >= 0.0f) camera_.setZoomAt(screen * 0.5f, Camera2D::unitToZoom(ev.zoomUnit));
 
     const glm::vec2 delta(input.deltaX, input.deltaY);
@@ -436,6 +447,20 @@ void PlayingState::update(double dt, StateStack&) {
     const CameraView view = camera_.current();
     sim_.setViewRect(view.screenToWorld({0.0f, 0.0f}), view.screenToWorld(view.viewport));
     updateOrbit();
+    if (jumpTime_ >= 0.0f) {
+        const float before = jumpTime_;
+        jumpTime_ += fdt;
+        if (!sim_.playerAlive()) {
+            jumpTime_ = -1.0f;
+        } else if (before < kJumpChargeSeconds && jumpTime_ >= kJumpChargeSeconds) {
+            // Warp: the origin shift is applied below, so the camera and bursts follow the ship.
+            sim_.jump();
+            exhaust_.clear();
+            bursts_.clear();
+        } else if (jumpTime_ >= kJumpChargeSeconds + kJumpArrivalSeconds) {
+            jumpTime_ = -1.0f;
+        }
+    }
     sim_.update(dt);
 
     const glm::vec2 shift = sim_.takeOriginShift();
@@ -475,6 +500,28 @@ void PlayingState::drawStars(const CameraView& v) {
                           static_cast<float>(std::fmod(std::fmod(raw.y, vp.y) + vp.y, vp.y)));
         lines.line(p, p, colors::scaled(colors::white, s.brightness * 0.6f), 1.0f + s.depth * 15.0f);
     }
+}
+
+void PlayingState::drawJumpEffect() {
+    if (jumpTime_ < 0.0f) return;
+    LineBatch& lines = r_.lines();
+    const glm::vec2 pos = sim_.player().position();
+    if (jumpTime_ < kJumpChargeSeconds) {
+        const float k = jumpTime_ / kJumpChargeSeconds;
+        for (int i = 0; i < 3; ++i) {
+            const float phase = std::fmod(k + static_cast<float>(i) / 3.0f, 1.0f);
+            const float r = 220.0f * (1.0f - phase) + 24.0f;
+            lines.shape(circleShape_, Transform2D{.position = pos, .scale = r},
+                        colors::scaled(colors::amber, 0.2f + 0.8f * phase), 1.6f);
+        }
+        return;
+    }
+    const float k = (jumpTime_ - kJumpChargeSeconds) / kJumpArrivalSeconds;
+    const float r = 40.0f + 420.0f * k;
+    lines.shape(circleShape_, Transform2D{.position = pos, .scale = r}, colors::scaled(colors::amber, 1.0f - k),
+                2.2f);
+    lines.shape(circleShape_, Transform2D{.position = pos, .scale = r * 0.6f},
+                colors::scaled(colors::white, 0.6f * (1.0f - k)), 1.4f);
 }
 
 void PlayingState::drawGrid(const CameraView& v) {
@@ -779,6 +826,7 @@ void PlayingState::render(double alpha) {
     }
 
     drawProjectilesAndBursts(v, alpha);
+    drawJumpEffect();
 
     if (showGrid_) drawSectorLabels(v);
     hud_.render(r_, hudState());

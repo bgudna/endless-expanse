@@ -27,6 +27,10 @@ constexpr float kRescueHullBonus = 15.0f;
 constexpr int kAmbientEncounter = 0; // encounterId of ambient traffic, not part of an encounter
 constexpr float kSpawnMargin = 200.0f; // nothing is spawned or removed within this distance of the screen
 constexpr float kSpawnStep = 250.0f;   // how far to push a spawn point out when it is on screen
+constexpr float kJumpMinSectors = 40.0f;
+constexpr float kJumpMaxSectors = 80.0f;
+constexpr int kJumpPlacementTries = 200;
+constexpr float kJumpClearance = 40.0f; // room beyond the ship's radius and the object's radius
 
 glm::vec2 unit(glm::vec2 v, glm::vec2 fallback = {1.0f, 0.0f}) {
     const float l = glm::length(v);
@@ -519,6 +523,47 @@ void Simulation::rebaseOrigin() {
         viewHi_ += shift;
     }
     pendingShift_ += shift;
+}
+
+void Simulation::jump() {
+    const glm::vec2 oldRel = player_.position();
+    const float angle = rng_.range(0.0f, 2.0f * kPi);
+    const float dist = rng_.range(kJumpMinSectors, kJumpMaxSectors);
+    const SectorCoord target{origin_.x + static_cast<int>(std::lround(std::cos(angle) * dist)),
+                             origin_.y + static_cast<int>(std::lround(std::sin(angle) * dist))};
+
+    // Objects can reach across sector borders, so the 3x3 neighbourhood is checked.
+    std::vector<std::pair<glm::vec2, float>> blockers; // target-relative centre and radius
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+            const SectorCoord nc{target.x + dx, target.y + dy};
+            const Sector s = generateSector(galaxy_.seed, nc);
+            const glm::vec2 offset = sectorOffset(nc, target);
+            for (const SectorObject& o : s.objects) blockers.emplace_back(o.pos + offset, o.radius);
+        }
+
+    glm::vec2 local(0.0f);
+    for (int i = 0; i < kJumpPlacementTries; ++i) {
+        const glm::vec2 p(rng_.range(-kSectorHalf, kSectorHalf), rng_.range(-kSectorHalf, kSectorHalf));
+        const bool clear = std::none_of(blockers.begin(), blockers.end(), [&](const auto& b) {
+            return glm::length(p - b.first) < b.second + kPlayerRadius + kJumpClearance;
+        });
+        if (clear) {
+            local = p;
+            break;
+        }
+    }
+
+    origin_ = target;
+    player_.teleport(local, player_.heading());
+    player_.clearDestination();
+    player_.setVelocity({0.0f, 0.0f});
+    pendingShift_ += local - oldRel;
+    aliens_.clear();
+    projectiles_.clear();
+    target_ = -1;
+    hailingId_ = -1;
+    message("INTERSTELLAR JUMP COMPLETE");
 }
 
 void Simulation::update(double dt) {

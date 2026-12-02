@@ -41,6 +41,23 @@ AlienType raiderType() {
 bool finite(glm::vec2 v) { return std::isfinite(v.x) && std::isfinite(v.y); }
 } // namespace
 
+TEST_CASE("interstellar jump: lands clear in a distant sector and drops the old sector's ships") {
+    Simulation sim(12345, {raiderType()});
+    const SectorCoord before = sim.origin();
+    sim.jump();
+
+    const SectorCoord after = sim.origin();
+    const double dx = after.x - before.x;
+    const double dy = after.y - before.y;
+    const double sectors = std::sqrt(dx * dx + dy * dy);
+    CHECK(sectors >= 39.0);
+    CHECK(sectors <= 81.0);
+    CHECK(sim.aliens().empty());
+    CHECK(std::abs(sim.player().position().x) <= kSectorHalf);
+    CHECK(std::abs(sim.player().position().y) <= kSectorHalf);
+    CHECK(sim.takeOriginShift() != glm::vec2(0.0f));
+}
+
 TEST_CASE("vitals: shield absorbs first, hull is reduced after, shield recharges after a delay") {
     Vitals v = Vitals::make(100.0f, 50.0f);
     v.damage(30.0f);

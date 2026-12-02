@@ -94,6 +94,10 @@ public:
         return s;
     }
 
+    // Interstellar jump: moves the player to a random clear point 40-80 sectors away and drops
+    // the aliens and projectiles of the old sector. The shift is reported via takeOriginShift().
+    void jump();
+
     // ---- aliens and combat ----
     const std::vector<AlienShip>& aliens() const { return aliens_; }
     const AlienShip* findAlien(int id) const;

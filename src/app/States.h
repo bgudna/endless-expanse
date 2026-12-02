@@ -112,6 +112,7 @@ private:
     void drawAliens(const CameraView& v, double alpha, double t);
     void drawProjectilesAndBursts(const CameraView& v, double alpha);
     void drawShieldFlash(const CameraView& v, glm::vec2 pos, float radius, const Vitals& vit);
+    void drawJumpEffect();
 
     void visibleRange(const CameraView& v, SectorCoord& lo, SectorCoord& hi) const;
     void processEvents();
@@ -140,6 +141,7 @@ private:
     std::vector<Burst> bursts_;
     std::string message_;
     float messageAge_ = 99.0f;
+    float jumpTime_ = -1.0f; // seconds into a jump (charge, then arrival); -1 when idle
     bool follow_ = true;
     bool showGrid_ = true;
     Selection selection_;

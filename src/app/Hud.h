@@ -30,6 +30,7 @@ struct HudState {
     bool weaponsFree = false;
     bool canOrbit = false; // something is selected to orbit
     bool orbiting = false;
+    bool canJump = false;
     float hull = 1.0f;   // 0..1
     float shield = 1.0f; // 0..1
     std::string status;  // short warning under the bars (nebula, radiation, ...)
@@ -55,6 +56,7 @@ struct HudEvents {
     bool toggleGrid = false;
     bool toggleWeapons = false;
     bool orbitSelected = false;
+    bool jump = false;
     bool hailAccept = false;
     bool hailDecline = false;
     float zoomUnit = -1.0f; // >= 0 when the slider moved
@@ -64,7 +66,7 @@ struct HudEvents {
 // (A reusable UI toolkit arrives in M9.)
 class Hud {
 public:
-    enum Button { Follow, Assist, Pause, Bloom, Grid, Weapons, Orbit, ButtonCount };
+    enum Button { Follow, Assist, Pause, Bloom, Grid, Weapons, Orbit, Jump, ButtonCount };
 
     void layout(glm::vec2 screenSize, const HudState& state);
     HudEvents handleInput(const InputState& input);
