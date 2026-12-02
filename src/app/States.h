@@ -54,7 +54,7 @@ private:
 
     Renderer& r_;
     VectorShape ship_; 
-    VectorShape shipSpinners_;
+
     std::vector<Star> stars_;
     double time_ = 0.0;
     double prevTime_ = 0.0;
@@ -132,7 +132,7 @@ private:
     Simulation sim_;
     ExhaustTrail exhaust_;
     Random rng_{777};
-    VectorShape shipShape_, shipSpinners_, planetShape_, circleShape_, orbitShape_, diamondShape_, starCrossShape_,
+    VectorShape shipShape_, wreckShape_, planetShape_, circleShape_, orbitShape_, diamondShape_, starCrossShape_,
         mineShape_, holeShape_;
     std::vector<VectorShape> rockShapes_;
     std::vector<VectorShape> alienShapes_;

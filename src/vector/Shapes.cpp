@@ -26,37 +26,30 @@ Polyline ellipse(int segments, float rx, float ry, float tilt) {
 } // namespace
 
 VectorShape ship() {
+    // Outline from playership2.svg. The notch centre is the origin, the nose faces +X, and the
+    // vertices are divided by the farthest distance so the bounding radius is 1.
     VectorShape s;
-
-    // Circular flying-saucer hull. Outer ring and hub stay fixed relative to the ship.
-    s.add(ellipse(48, 1.0f, 1.0f, 0.0f));
-
-    Polyline rim;
-    rim.closed = true;
-    rim.intensity = 0.55f;
-    rim.points = ellipse(32, 0.78f, 0.78f, 0.0f).points;
-    s.add(std::move(rim));
-
-    s.add(ellipse(20, 0.28f, 0.28f, 0.0f));
+    Polyline hull;
+    hull.closed = true;
+    hull.points = {{0.28387f, 0.73175f},   {0.76659f, 0.0f},     {0.28387f, -0.73175f},  {-0.68157f, -0.73175f},
+                   {-0.87323f, -0.44127f}, {-0.29108f, -0.44127f}, {0.0f, 0.0f},          {-0.29108f, 0.44127f},
+                   {-0.87323f, 0.44127f},  {-0.68157f, 0.73175f}};
+    s.add(std::move(hull));
     return s;
 }
 
-VectorShape shipSpinners() {
+VectorShape wreck() {
+    // A broken hull: open plates with gaps and a strut, so it never reads as the player's closed delta.
     VectorShape s;
-    // Three rotor circles ride just outside the saucer's outer ring.
-    for (int i = 0; i < 3; ++i) {
-        const float a = 2.0f * kPi * static_cast<float>(i) / 3.0f;
-        const glm::vec2 center{1.3f * std::cos(a), 1.3f * std::sin(a)};
-        Polyline circle;
-        circle.closed = true;
-        circle.intensity = i == 0 ? 1.0f : 0.8f;
-        for (int j = 0; j < 14; ++j) {
-            const float p = 2.0f * kPi * static_cast<float>(j) / 14.0f;
-            circle.points.emplace_back(center.x + 0.16f * std::cos(p),
-                                       center.y + 0.16f * std::sin(p));
-        }
-        s.add(std::move(circle));
-    }
+    const auto plate = [&s](std::initializer_list<glm::vec2> pts) {
+        Polyline p;
+        p.points = pts;
+        p.intensity = 0.9f;
+        s.add(std::move(p));
+    };
+    plate({{-0.8f, -0.5f}, {0.5f, -0.5f}, {0.8f, -0.2f}});
+    plate({{0.8f, 0.25f}, {0.55f, 0.5f}, {-0.8f, 0.5f}, {-0.8f, -0.1f}});
+    plate({{-0.2f, -0.5f}, {-0.2f, 0.1f}, {0.3f, 0.1f}});
     return s;
 }
 
@@ -119,9 +112,9 @@ VectorShape alien(int kind) {
         s.add(std::move(p));
     };
     switch (kind) {
-    case 0: // dart: a thin forward-swept arrowhead
-        closed({{1.0f, 0.0f}, {-0.6f, 0.45f}, {-0.2f, 0.0f}, {-0.6f, -0.45f}});
-        open({{-0.2f, 0.0f}, {0.5f, 0.0f}}, 0.5f);
+    case 0: // dart: a thin needle with a spine
+        closed({{1.0f, 0.0f}, {0.0f, 0.22f}, {-0.6f, 0.0f}, {0.0f, -0.22f}});
+        open({{-0.6f, 0.0f}, {0.6f, 0.0f}}, 0.5f);
         break;
     case 1: // claw: two forward pincers around a core
         closed({{0.9f, 0.7f}, {0.2f, 0.35f}, {-0.7f, 0.5f}, {-0.7f, -0.5f}, {0.2f, -0.35f}, {0.9f, -0.7f},
@@ -139,9 +132,9 @@ VectorShape alien(int kind) {
         open({{0.2f, 0.4f}, {0.2f, -0.4f}}, 0.5f);
         open({{-0.35f, 0.45f}, {-0.35f, -0.45f}}, 0.5f);
         break;
-    case 5: // triangle: the arrowhead hull with a spine, as the player ship used to be
-        closed({{1.0f, 0.0f}, {-0.8f, 0.6f}, {-0.4f, 0.0f}, {-0.8f, -0.6f}});
-        open({{-0.4f, 0.0f}, {0.3f, 0.0f}}, 0.5f);
+    case 5: // triangle: a plain arrowhead with a spine, as the passers have always been
+        closed({{1.0f, 0.0f}, {-0.8f, 0.6f}, {-0.8f, -0.6f}});
+        open({{-0.8f, 0.0f}, {0.3f, 0.0f}}, 0.5f);
         break;
     default: { // saucer: disc with a dome
         s.add(ellipse(24, 1.0f, 0.55f, 0.0f));

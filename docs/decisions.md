@@ -91,3 +91,9 @@ A small number of harmless passers (`DirectorConfig::ambientTraffic`, default 8)
 
 ## D28: Nothing pops in on screen
 The simulation receives the visible world rectangle from the camera each frame (`Simulation::setViewRect`, carried through origin rebases). `spawnAlien` refuses any position inside the view plus a 200-unit margin, and encounter and ambient spawn points are pushed outward along their bearing until they are off screen (`offscreenAlong`). Encounters that cannot place any ship off screen do not start. Far ships (beyond the despawn or ambient range) are only removed once they are off screen. Sector content is streamed for the visible box before it is drawn, so it does not pop either.
+
+## D29: Streaming covers max zoom-out
+The streamed sector box is the visible box plus a one-sector margin, clamped to 12 sectors from the ship (enough for a large window at 0.02x zoom). The streamer generates up to 24 sectors per step, up from 4, so zooming out does not outrun generation and no content appears at the screen edge.
+
+## D30: Player ship uses the playership2.svg outline
+`shapes::ship()` is now the single closed outline from `playership2.svg`: a notched delta with the nose on +X, normalized to unit bounding radius. It is used only for the player and the menu ship, so nothing else shares its silhouette. Derelicts use `shapes::wreck()`, a broken open-plate hull. Alien shapes 0 (dart) and 5 (passer triangle) were redrawn without the notched tail, which made them look like the player. The saucer rings and rotors (`shipSpinners`, `kSpinnerSpeed`) were removed, which supersedes D25.
