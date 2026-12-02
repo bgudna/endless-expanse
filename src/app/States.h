@@ -45,9 +45,9 @@ public:
 
 private:
     struct Star {
-        glm::vec2 unitPos; // position within the screen, 0..1
-        float depth;       // scroll factor; nearer stars move faster and streak longer
-        float brightness;
+        glm::vec2 dir;      // unit direction from the screen centre
+        float phase;        // 0..1 offset along the flight, so stars are spread out from the start
+        float speed;        // flight progress per second
     };
 
     void drawStarfield(double t);

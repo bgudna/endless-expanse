@@ -32,8 +32,10 @@ constexpr float kZoomPerWheelTick = 1.15f;
 
 constexpr float kShipScale = 28.0f;
 constexpr int kMenuStarCount = 220;
-constexpr float kMenuStarSpeed = 120.0f; // pixels per second for the farthest stars
+constexpr float kMenuStarSpeed = 0.12f; // flight cycles per second; the centre-to-edge trip takes about 8 s
 constexpr float kMenuStreakLength = 14.0f;
+constexpr float kMenuShipSpin = 0.15f; // radians per second; a slow turn so the menu ship never looks static
+constexpr float kMenuDeadRadius = 60.0f; // pixels around the centre kept black, where stars spawn
 
 constexpr float kShipIconPixels = 9.0f; // minimum on-screen size of the ship
 constexpr float kPickPixels = 10.0f;    // click tolerance around objects
@@ -76,9 +78,13 @@ void BootState::render(double) {}
 MainMenuState::MainMenuState(Renderer& r)
     : r_(r), ship_(shapes::ship()) {
     Random rng(777);
-    for (int i = 0; i < kMenuStarCount; ++i)
-        stars_.push_back({{rng.nextFloat(), rng.nextFloat()}, rng.range(0.3f, 1.0f),
-                          rng.range(0.4f, 1.0f)});
+    for (int i = 0; i < kMenuStarCount; ++i) {
+        glm::vec2 dir;
+        do {
+            dir = {rng.range(-1.0f, 1.0f), rng.range(-1.0f, 1.0f)};
+        } while (glm::length(dir) < 0.05f);
+        stars_.push_back({glm::normalize(dir), rng.nextFloat(), rng.range(0.7f, 1.3f) * kMenuStarSpeed});
+    }
 }
 
 void MainMenuState::handleInput(const InputState& input, StateStack& stack) {
@@ -91,18 +97,19 @@ void MainMenuState::update(double dt, StateStack&) {
 }
 
 void MainMenuState::drawStarfield(double t) {
-    // The ship holds still while the starfield streams past it along one heading.
-    const glm::vec2 drift = glm::normalize(glm::vec2(0.35f, 0.94f));
-    const glm::dvec2 vp(r_.logicalSize());
+    // Warp-style starfield: stars spawn black at the centre and stream outward, fading to white at
+    // the edges, with streaks that lengthen as they get closer to the viewer.
+    const glm::vec2 center = r_.logicalSize() * 0.5f;
+    const float reach = glm::length(center) * 1.1f;
     LineBatch& lines = r_.lines();
     for (const Star& s : stars_) {
-        const glm::dvec2 raw = glm::dvec2(s.unitPos) * vp -
-                               glm::dvec2(drift) * (t * static_cast<double>(s.depth * kMenuStarSpeed));
-        const glm::vec2 head(static_cast<float>(std::fmod(std::fmod(raw.x, vp.x) + vp.x, vp.x)),
-                             static_cast<float>(std::fmod(std::fmod(raw.y, vp.y) + vp.y, vp.y)));
-        const glm::vec2 tail = head + drift * (kMenuStreakLength * (0.4f + s.depth));
-        lines.line(head, tail, colors::scaled(colors::white, s.brightness * (0.3f + 0.5f * s.depth)),
-                   1.0f + s.depth * 1.5f);
+        const float u = static_cast<float>(std::fmod(static_cast<double>(s.phase) + t * s.speed, 1.0));
+        const float head = reach * u * u;
+        if (head < kMenuDeadRadius) continue;
+        const float tail = std::max(kMenuDeadRadius, head - kMenuStreakLength * (0.4f + 2.0f * u));
+        const float brightness = (head - kMenuDeadRadius) / (reach - kMenuDeadRadius);
+        lines.line(center + s.dir * tail, center + s.dir * head, colors::scaled(colors::white, brightness),
+                   1.0f + 1.5f * u);
     }
 }
 
@@ -115,7 +122,7 @@ void MainMenuState::render(double alpha) {
     drawStarfield(t);
     const glm::vec2 shipPos = center + glm::vec2(0.0f, 20.0f);
     r_.lines().shape(ship_, Transform2D{.position = shipPos,
-                                        .rotation = 0.0f,
+                                        .rotation = static_cast<float>(t) * kMenuShipSpin,
                                         .scale = 60.0f},
                      colors::phosphor, 2.0f);
 
