@@ -15,23 +15,15 @@ void Ship::setCurvedDestination(glm::vec2 world) {
 
     dest_ = world;
     curveStart_ = pos_;
-    curveDir_ = -curveDir_;
     orbit_ = false;
     curved_ = true;
     orbitCenterVel_ = {0.0f, 0.0f};
 
+    // The control point sits ahead of the ship's facing, so the route leaves along the current
+    // heading. A destination in front gives a near-straight run; one behind becomes a wide arc.
     const glm::vec2 d = dest_ - curveStart_;
-    const float len = glm::length(d);
-    if (len < 50.0f) {
-        curveControl_ = curveStart_ + d * 0.5f;
-        curveLength_ = len;
-    } else {
-        const glm::vec2 dir = d / len;
-        const glm::vec2 normal{-dir.y, dir.x};
-        const float bend = std::clamp(len * 0.18f, 80.0f, 360.0f);
-        curveControl_ = curveStart_ + d * 0.5f + normal * (static_cast<float>(curveDir_) * bend);
-        curveLength_ = len;
-    }
+    curveLength_ = glm::length(d);
+    curveControl_ = curveStart_ + forward() * (curveLength_ * 0.5f);
     hasDest_ = true;
 }
 
@@ -137,7 +129,12 @@ void Ship::update(double dtSeconds) {
 
             const glm::vec2 dv = desiredVel - vel_;
             const float dvLen = glm::length(dv);
-            if (dvLen > p_.deadzone) {
+            if (!orbit_ && glm::length(desiredVel) < speed) {
+                // Braking: slow down without turning, so the ship never spins to face its own velocity.
+                stopping_ = true;
+                const float maxStep = p_.thrust * p_.brakeFraction * dt;
+                vel_ += dvLen > maxStep ? dv * (maxStep / dvLen) : dv;
+            } else if (dvLen > p_.deadzone) {
                 desiredAngle = std::atan2(dv.y, dv.x);
                 throttle = std::clamp(dvLen * p_.throttleGain / p_.thrust, 0.0f, 1.0f);
                 steer = true;

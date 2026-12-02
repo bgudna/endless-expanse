@@ -99,7 +99,6 @@ private:
     glm::vec2 pos_{0.0f}, vel_{0.0f}, prevPos_{0.0f}, dest_{0.0f};
     glm::vec2 curveStart_{0.0f}, curveControl_{0.0f};
     float curveLength_ = 0.0f;
-    int curveDir_ = 1;
     bool curved_ = false;
     float heading_ = 0.0f, prevHeading_ = 0.0f;
     bool hasDest_ = false;
