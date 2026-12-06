@@ -8,6 +8,8 @@
 namespace ee {
 
 constexpr float kCoastToStopDistance = 220.0f;
+// Inside this range the ship no longer steers: it holds its heading and glides into the point.
+constexpr float kStraightInDistance = 2.0f * kCoastToStopDistance;
 
 void Ship::setCurvedDestination(glm::vec2 world) {
     if (curved_ && !orbit_ && glm::length(world - dest_) < 1e-3f)
@@ -79,7 +81,7 @@ void Ship::update(double dtSeconds) {
             pos_ = dest_;
             vel_ = glm::vec2(0.0f);
             hasDest_ = false;
-        } else if (!orbit_ && dist <= kCoastToStopDistance) {
+        } else if (!orbit_ && dist <= kStraightInDistance) {
             stopping_ = true;
             // Coast into the point. Do not set desiredAngle or thrust here: freeze the
             // visual heading and settle the velocity until the ship reaches the point.
