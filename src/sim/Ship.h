@@ -15,6 +15,7 @@ struct ShipParams {
     float deadzone = 4.0f;       // ignore velocity errors smaller than this (stops flip-flopping)
     float throttleGain = 3.0f;   // velocity error -> acceleration request
     float orbitSpeed = 120.0f;   // tangential speed while circling an orbit destination
+    bool omnidirectional = true; // thrust in any direction without turning the nose (player); false steers (aliens)
     float orbitEntry = 40.0f;    // switch to orbit control this far outside the orbit radius
     float orbitGain = 1.5f;      // 1/s correction of the radial error while orbiting
     float minOrbitRadius = 60.0f; // keeps the turning circle (orbitSpeed / turnRate) well inside the orbit

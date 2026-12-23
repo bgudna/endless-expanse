@@ -8,8 +8,6 @@
 namespace ee {
 
 constexpr float kCoastToStopDistance = 220.0f;
-// Inside this range the ship no longer steers: it holds its heading and glides into the point.
-constexpr float kStraightInDistance = 2.0f * kCoastToStopDistance;
 
 void Ship::setCurvedDestination(glm::vec2 world) {
     if (curved_ && !orbit_ && glm::length(world - dest_) < 1e-3f)
@@ -21,11 +19,13 @@ void Ship::setCurvedDestination(glm::vec2 world) {
     curved_ = true;
     orbitCenterVel_ = {0.0f, 0.0f};
 
-    // The control point sits ahead of the ship's facing, so the route leaves along the current
-    // heading. A destination in front gives a near-straight run; one behind becomes a wide arc.
+    // The control point sits ahead of the ship's current travel direction, so the route leaves along
+    // its momentum. A destination in front gives a near-straight run; one behind becomes a wide arc.
     const glm::vec2 d = dest_ - curveStart_;
     curveLength_ = glm::length(d);
-    curveControl_ = curveStart_ + forward() * (curveLength_ * 0.5f);
+    const float speed = glm::length(vel_);
+    const glm::vec2 travel = speed > 1.0f ? vel_ / speed : (curveLength_ > 1e-4f ? d / curveLength_ : glm::vec2(0.0f));
+    curveControl_ = curveStart_ + travel * (curveLength_ * 0.5f);
     hasDest_ = true;
 }
 
@@ -81,7 +81,7 @@ void Ship::update(double dtSeconds) {
             pos_ = dest_;
             vel_ = glm::vec2(0.0f);
             hasDest_ = false;
-        } else if (!orbit_ && dist <= kStraightInDistance) {
+        } else if (!orbit_ && dist <= kCoastToStopDistance) {
             stopping_ = true;
             // Coast into the point. Do not set desiredAngle or thrust here: freeze the
             // visual heading and settle the velocity until the ship reaches the point.
@@ -120,7 +120,7 @@ void Ship::update(double dtSeconds) {
                 }
                 const float stopDist = orbit_ ? orbitRadius_ : 0.0f;
                 const float aBrake = p_.thrust * p_.brakeFraction;
-                const float turnLag = glm::length(vel_ - orbitCenterVel_) * (0.75f * kPi / p_.turnRate);
+                const float turnLag = p_.omnidirectional ? 0.0f : glm::length(vel_ - orbitCenterVel_) * (0.75f * kPi / p_.turnRate);
                 const float effective = std::max(0.0f, dist - stopDist - turnLag);
                 constexpr float kCrossover = 20.0f;
                 const float k = std::sqrt(2.0f * aBrake / kCrossover);
@@ -131,11 +131,17 @@ void Ship::update(double dtSeconds) {
 
             const glm::vec2 dv = desiredVel - vel_;
             const float dvLen = glm::length(dv);
-            if (!orbit_ && glm::length(desiredVel) < speed) {
-                // Braking: slow down without turning, so the ship never spins to face its own velocity.
-                stopping_ = true;
-                const float maxStep = p_.thrust * p_.brakeFraction * dt;
-                vel_ += dvLen > maxStep ? dv * (maxStep / dvLen) : dv;
+            if (p_.omnidirectional) {
+                // The nose tracks the bearing to the destination; thrust follows the desired velocity.
+                if (dist > 1e-4f) {
+                    const float maxTurn = p_.turnRate * dt;
+                    const float bearing = std::atan2(toDest.y, toDest.x);
+                    heading_ = wrapAngle(heading_ + std::clamp(wrapAngle(bearing - heading_), -maxTurn, maxTurn));
+                }
+                if (dvLen > p_.deadzone) {
+                    vel_ += dv / dvLen * std::min(dvLen * p_.throttleGain, p_.thrust) * dt;
+                    thrusting_ = true;
+                }
             } else if (dvLen > p_.deadzone) {
                 desiredAngle = std::atan2(dv.y, dv.x);
                 throttle = std::clamp(dvLen * p_.throttleGain / p_.thrust, 0.0f, 1.0f);

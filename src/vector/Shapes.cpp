@@ -26,8 +26,8 @@ Polyline ellipse(int segments, float rx, float ry, float tilt) {
 } // namespace
 
 VectorShape ship() {
-    // Outline from playership2.svg. The notch centre is the origin, the nose faces +X, and the
-    // vertices are divided by the farthest distance so the bounding radius is 1.
+    // Outline from playership2.svg. The notch centre is the origin, the nose (the single tip) faces +X,
+    // and the vertices are divided by the farthest distance so the bounding radius is 1.
     VectorShape s;
     Polyline hull;
     hull.closed = true;

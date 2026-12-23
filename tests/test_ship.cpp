@@ -92,32 +92,30 @@ TEST_CASE("autopilot is deterministic") {
     CHECK(a.y == b.y);
 }
 
-TEST_CASE("ship never exceeds max speed and turns no faster than turnRate") {
+TEST_CASE("ship never exceeds max speed and its nose points at the destination") {
     Ship s;
     s.teleport({0.0f, 0.0f}, kPi);
     s.setDestination({50000.0f, 30000.0f});
     float maxSpeed = 0.0f;
     for (int i = 0; i < 60 * 40; ++i) {
-        const float before = s.heading();
         s.update(kDt);
         maxSpeed = std::max(maxSpeed, s.speed());
-        const float turned = std::abs(wrapAngle(s.heading() - before));
-        CHECK(turned <= s.params().turnRate * static_cast<float>(kDt) + 1e-4f);
     }
     CHECK(maxSpeed <= s.params().maxSpeed + 1e-3f);
     CHECK(maxSpeed > s.params().maxSpeed * 0.9f); // it did reach cruise speed
+    CHECK(s.heading() == doctest::Approx(std::atan2(30000.0f, 50000.0f)));
 }
 
-TEST_CASE("ship does not thrust until pointing roughly the right way") {
+TEST_CASE("ship thrusts toward the target in any direction and turns its nose toward it") {
     Ship s;
-    s.teleport({0.0f, 0.0f}, kPi); // facing away
+    s.teleport({0.0f, 0.0f}, kPi); // facing away from the target
     s.setDestination({1000.0f, 0.0f});
     s.update(kDt);
-    CHECK_FALSE(s.thrusting());
-    CHECK(s.speed() == doctest::Approx(0.0f));
-    // After a half-turn's worth of time it is thrusting toward the target.
-    for (int i = 0; i < 120; ++i) s.update(kDt);
+    CHECK(s.thrusting());
     CHECK(s.velocity().x > 0.0f);
+    CHECK(s.heading() < kPi);
+    for (int i = 0; i < 60 * 10; ++i) s.update(kDt);
+    CHECK(s.heading() == doctest::Approx(0.0f).epsilon(1e-3));
 }
 
 TEST_CASE("drag assist bleeds off speed when idle; without it the ship drifts") {
@@ -227,6 +225,7 @@ TEST_CASE("autopilot can retarget in mid-flight and still arrives") {
 TEST_CASE("curved destination follows an arc and arrives exactly") {
     Ship s;
     s.teleport({0.0f, 0.0f}, 0.0f);
+    s.setVelocity({300.0f, 0.0f}); // the curve leaves along the current travel direction
     const glm::vec2 target(3000.0f, 800.0f);
     s.setCurvedDestination(target);
 

@@ -21,6 +21,7 @@ ShipParams paramsFor(const AlienType& t) {
     p.maxSpeed = t.maxSpeed;
     p.thrust = t.thrust;
     p.turnRate = t.turnRate;
+    p.omnidirectional = false;
     return p;
 }
 
