@@ -46,6 +46,7 @@ add_library(ee_core STATIC
     src/sim/Ship.cpp
     src/sim/ExhaustTrail.cpp
     src/sim/Vitals.cpp
+    src/sim/Economy.cpp
     src/sim/Spatial.cpp
     src/sim/AlienType.cpp
     src/sim/Alien.cpp

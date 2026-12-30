@@ -33,6 +33,10 @@ struct HudState {
     bool canJump = false;
     float hull = 1.0f;   // 0..1
     float shield = 1.0f; // 0..1
+    int holdUsed = 0;
+    int holdCapacity = 0;
+    int holdScrap = 0;
+    int holdSalvage = 0;
     std::string status;  // short warning under the bars (nebula, radiation, ...)
     std::string message; // latest event message, fades with messageAlpha
     float messageAlpha = 0.0f;

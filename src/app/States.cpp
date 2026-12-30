@@ -286,6 +286,11 @@ HudState PlayingState::hudState() const {
     s.orbiting = orbiting_;
     s.hull = sim_.vitals().hullFraction();
     s.shield = sim_.vitals().shieldFraction();
+    const Economy& eco = sim_.economy();
+    s.holdUsed = eco.cargo.used();
+    s.holdCapacity = eco.cargo.capacity();
+    s.holdScrap = eco.cargo.count(Item::Scrap);
+    s.holdSalvage = eco.cargo.count(Item::Salvage);
     s.shipDestroyed = !sim_.playerAlive();
     s.message = message_;
     s.messageAlpha = std::clamp((kMessageSeconds - messageAge_) / 1.5f, 0.0f, 1.0f);

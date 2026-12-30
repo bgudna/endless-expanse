@@ -169,8 +169,21 @@ void Hud::render(Renderer& r, const HudState& state) const {
         const bool low = state.hull < 0.3f;
         bar(46.0f, "HULL", state.hull, low ? colors::red : colors::phosphor);
         bar(62.0f, "SHIELD", state.shield, colors::cyan);
+
+        // Hold: slots used out of capacity. Turns amber when full so it reads as a warning.
+        const bool full = state.holdCapacity > 0 && state.holdUsed >= state.holdCapacity;
+        const float holdFrac = state.holdCapacity > 0
+                                   ? static_cast<float>(state.holdUsed) / static_cast<float>(state.holdCapacity)
+                                   : 0.0f;
+        const glm::vec4 holdColor = full ? colors::amber : colors::phosphor;
+        bar(78.0f, "HOLD", holdFrac, holdColor);
+        char holdBuf[80];
+        std::snprintf(holdBuf, sizeof holdBuf, "%d/%d  SCRAP %d  SALVAGE %d%s", state.holdUsed,
+                      state.holdCapacity, state.holdScrap, state.holdSalvage, full ? "  FULL" : "");
+        r.drawText(holdBuf, {x + w + 10.0f, 77.0f}, 10.0f, holdColor, 1.1f);
+
         if (!state.status.empty())
-            r.drawTextCentered(state.status, {screen_.x * 0.5f, 86.0f}, 11.0f, colors::amber, 1.2f);
+            r.drawTextCentered(state.status, {screen_.x * 0.5f, 98.0f}, 11.0f, colors::amber, 1.2f);
     }
 
     if (state.messageAlpha > 0.01f && !state.message.empty())

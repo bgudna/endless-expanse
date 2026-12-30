@@ -25,6 +25,8 @@ public:
     const std::vector<std::uint16_t>& zones() const { return zones_; }
 
     static bool isSolid(ObjectKind k);
+    // Pickups are in the grid so the player can collect them, but they are not solid.
+    static bool isPickup(ObjectKind k);
     static bool isZone(ObjectKind k);
 
 private:

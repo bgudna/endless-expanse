@@ -87,7 +87,7 @@ void Simulation::detonate(SectorCoord c, std::size_t index, glm::vec2 center) {
     }
 }
 
-void Simulation::resolveStatic(Ship& ship, float radius, Vitals& vitals) {
+void Simulation::resolveStatic(Ship& ship, float radius, Vitals& vitals, bool pickUp) {
     const SectorCoord c = sectorOf(ship.position());
     for (int dy = -1; dy <= 1; ++dy)
         for (int dx = -1; dx <= 1; ++dx) {
@@ -115,6 +115,17 @@ void Simulation::resolveStatic(Ship& ship, float radius, Vitals& vitals) {
                     continue;
                 }
                 if (dist >= o.radius + radius) continue;
+
+                if (pickUp && (o.kind == ObjectKind::Debris || o.kind == ObjectKind::Derelict)) {
+                    const bool wreck = o.kind == ObjectKind::Derelict;
+                    if (economy_.cargo.add(wreck ? Item::Salvage : Item::Scrap) == 1) {
+                        destroyed_.insert({nc.x, nc.y, static_cast<int>(idx)});
+                        message(wreck ? "SALVAGE RECOVERED" : "SCRAP COLLECTED");
+                        continue;
+                    }
+                    message("HOLD FULL");
+                    if (o.kind == ObjectKind::Debris) continue; // loose debris never bounces the ship
+                }
 
                 const glm::vec2 n = unit(d);
                 ship.nudge(n * (o.radius + radius - dist));
@@ -203,6 +214,7 @@ bool Simulation::projectileHitsStatic(const Projectile& p) {
     for (const std::uint16_t idx : scratch_) {
         if (isDestroyed(c, idx)) continue;
         const SectorObject& o = sec->objects[idx];
+        if (!SectorGrid::isSolid(o.kind)) continue;
         if (glm::length(local - o.pos) >= o.radius + 2.0f) continue;
         if (o.kind == ObjectKind::Mine) detonate(c, idx, o.pos + offset);
         return true;
@@ -264,7 +276,7 @@ void Simulation::updateAliensAndCleanup(double dt) {
                             a.type->projectileSpeed, a.type->range * 1.15f, a.type->damage, a.id);
             projectiles_.back().vel += a.body.velocity() * 0.5f;
         }
-        resolveStatic(a.body, a.type->radius, a.vitals);
+        resolveStatic(a.body, a.type->radius, a.vitals, false);
         applyZones(a.body, a.vitals, a.type->radius, dt);
         a.vitals.update(static_cast<float>(dt));
 
@@ -573,7 +585,7 @@ void Simulation::update(double dt) {
 
     if (playerAlive_) {
         player_.update(dt);
-        resolveStatic(player_, kPlayerRadius, vitals_);
+        resolveStatic(player_, kPlayerRadius, vitals_, true);
         const ZoneResult z = applyZones(player_, vitals_, kPlayerRadius, dt);
         inNebula_ = z.nebula;
         inRadiation_ = z.radiation;

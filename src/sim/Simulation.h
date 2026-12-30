@@ -5,6 +5,7 @@
 #include "sim/Director.h"
 #include "sim/Ship.h"
 #include "sim/Spatial.h"
+#include "sim/Economy.h"
 #include "sim/Vitals.h"
 #include "world/Galaxy.h"
 #include "world/SectorStreamer.h"
@@ -70,6 +71,8 @@ public:
     const Ship& player() const { return player_; }
     Vitals& vitals() { return vitals_; }
     const Vitals& vitals() const { return vitals_; }
+    Economy& economy() { return economy_; }
+    const Economy& economy() const { return economy_; }
     bool playerAlive() const { return playerAlive_; }
     bool playerInNebula() const { return inNebula_; }
     bool playerInRadiation() const { return inRadiation_; }
@@ -138,7 +141,7 @@ private:
 
     SectorCoord sectorOf(glm::vec2 p) const;
     const SectorGrid& gridFor(SectorCoord c, const Sector& s);
-    void resolveStatic(Ship& ship, float radius, Vitals& vitals);
+    void resolveStatic(Ship& ship, float radius, Vitals& vitals, bool pickUp);
     ZoneResult applyZones(Ship& ship, Vitals& vitals, float radius, double dt);
     void detonate(SectorCoord c, std::size_t index, glm::vec2 center);
     void updateProjectiles(double dt);
@@ -170,6 +173,7 @@ private:
 
     Ship player_;
     Vitals vitals_;
+    Economy economy_;
     PlayerWeapon weapon_;
     float playerCooldown_ = 0.0f;
     bool playerAlive_ = true;

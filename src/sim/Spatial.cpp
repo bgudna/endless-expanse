@@ -16,6 +16,8 @@ bool SectorGrid::isSolid(ObjectKind k) {
     }
 }
 
+bool SectorGrid::isPickup(ObjectKind k) { return k == ObjectKind::Debris || k == ObjectKind::Derelict; }
+
 bool SectorGrid::isZone(ObjectKind k) { return k == ObjectKind::Nebula || k == ObjectKind::BlackHole; }
 
 int SectorGrid::cellIndex(float coord) {
@@ -28,7 +30,7 @@ SectorGrid::SectorGrid(const Sector& sector) : cells_(static_cast<std::size_t>(k
         const SectorObject& o = sector.objects[i];
         const auto idx = static_cast<std::uint16_t>(i);
         if (isZone(o.kind)) zones_.push_back(idx);
-        if (!isSolid(o.kind)) continue;
+        if (!isSolid(o.kind) && !isPickup(o.kind)) continue;
         const int x0 = cellIndex(o.pos.x - o.radius), x1 = cellIndex(o.pos.x + o.radius);
         const int y0 = cellIndex(o.pos.y - o.radius), y1 = cellIndex(o.pos.y + o.radius);
         for (int y = y0; y <= y1; ++y)

@@ -444,3 +444,52 @@ TEST_CASE("headless soak: 10 minutes of simulated play, several seeds") {
         (void)hails;
     }
 }
+
+TEST_CASE("player collects debris and derelicts into the hold, once, and stops when full") {
+    for (std::uint64_t seed = 1; seed < 80; ++seed) {
+        Simulation sim(seed, loadRealTypes());
+        const Sector* s = sim.streamer().find({0, 0});
+        const SectorObject* wreck = nullptr;
+        for (const SectorObject& o : s->objects)
+            if (o.kind == ObjectKind::Derelict || o.kind == ObjectKind::Debris) {
+                wreck = &o;
+                break;
+            }
+        if (!wreck) continue;
+
+        const Item expected = wreck->kind == ObjectKind::Derelict ? Item::Salvage : Item::Scrap;
+        sim.player().teleport(wreck->pos, 0.0f);
+        sim.player().setVelocity({0.0f, 0.0f});
+        for (int i = 0; i < 5; ++i) sim.update(1.0 / 60.0);
+        CHECK(sim.economy().cargo.count(expected) == 1);
+
+        // Picked up once: the wreck is gone and does not refill the hold.
+        sim.player().teleport(wreck->pos, 0.0f);
+        for (int i = 0; i < 5; ++i) sim.update(1.0 / 60.0);
+        CHECK(sim.economy().cargo.count(expected) == 1);
+        return;
+    }
+    FAIL("no seed produced debris or a derelict in the start sector");
+}
+
+TEST_CASE("a full hold leaves wreckage in place") {
+    for (std::uint64_t seed = 1; seed < 80; ++seed) {
+        Simulation sim(seed, loadRealTypes());
+        const Sector* s = sim.streamer().find({0, 0});
+        const SectorObject* wreck = nullptr;
+        for (const SectorObject& o : s->objects)
+            if (o.kind == ObjectKind::Debris) {
+                wreck = &o;
+                break;
+            }
+        if (!wreck) continue;
+
+        sim.economy().cargo.add(Item::Scrap, sim.economy().cargo.free());
+        sim.player().teleport(wreck->pos, 0.0f);
+        for (int i = 0; i < 5; ++i) sim.update(1.0 / 60.0);
+        CHECK(sim.economy().cargo.free() == 0);
+        CHECK(sim.economy().cargo.count(Item::Scrap) == kBaseHoldSlots);
+        return;
+    }
+    FAIL("no seed produced debris in the start sector");
+}
