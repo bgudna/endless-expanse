@@ -14,6 +14,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -28,6 +29,12 @@ struct Projectile {
     float damage = 5.0f;
     int owner = 0; // 0 = player, otherwise the alien id
 };
+
+// Docking with the station: Idle, or Docked (the ship is attached and turns with the station).
+enum class DockStatus { Idle, Docked };
+
+// Outcome of a station trade request.
+enum class TradeResult { Done, NotDocked, NothingToSell, MaxLevel, NoCredits };
 
 enum class SimEventType { Explosion, Hit, AlienDestroyed, PlayerDestroyed, Message, EncounterStarted };
 
@@ -51,6 +58,9 @@ struct PlayerWeapon {
 class Simulation {
 public:
     static constexpr float kPlayerRadius = 14.0f;
+    static constexpr float kDockRingWidth = 60.0f;  // the dock ring sits this far beyond the station's solid radius
+    static constexpr float kDockMaxSpeed = 80.0f;   // the ship must be slower than this to dock
+    static constexpr float kStationSpin = 0.025f;   // station rotation, radians per second
 
     Simulation(std::uint64_t galaxySeed, std::vector<AlienType> types, DirectorConfig cfg = {});
     Simulation(const Simulation&) = delete;
@@ -74,6 +84,24 @@ public:
     Economy& economy() { return economy_; }
     const Economy& economy() const { return economy_; }
     bool playerAlive() const { return playerAlive_; }
+    DockStatus dockStatus() const { return dockStatus_; }
+    // True when the ship is in the dock ring and slow enough to attach to the station.
+    bool canDock() const;
+    // Attaches the ship to the station, which then carries it around as it spins.
+    bool requestDock();
+    // True when the station is in the player's sector.
+    bool stationInSector() const;
+    // Flies the ship to the dock ring and docks it on arrival. False if there is no station here.
+    bool beginDockApproach();
+    // Releases the ship, keeping the station's spin as its velocity.
+    bool undock();
+    // Current station rotation in radians.
+    float stationAngle() const { return stationAngle_; }
+    // Trading is only possible while docked. Each call emits a status message on success.
+    bool canTrade() const { return dockStatus_ == DockStatus::Docked; }
+    TradeResult sell(Item item);
+    TradeResult sellAll();
+    TradeResult buy(Upgrade u);
     bool playerInNebula() const { return inNebula_; }
     bool playerInRadiation() const { return inRadiation_; }
     void setGodMode(bool on) { godMode_ = on; }
@@ -147,6 +175,8 @@ private:
     void updateProjectiles(double dt);
     bool projectileHitsStatic(const Projectile& p);
     void firePlayer(const AlienShip& target);
+    std::optional<glm::vec2> stationNear(glm::vec2 p) const;
+    void updateDocking();
     void spawnProjectile(glm::vec2 pos, glm::vec2 dir, float speed, float range, float damage, int owner);
     void updateAliensAndCleanup(double dt);
     void rebaseOrigin();
@@ -180,6 +210,12 @@ private:
     bool godMode_ = false;
     bool inNebula_ = false;
     bool inRadiation_ = false;
+    DockStatus dockStatus_ = DockStatus::Idle;
+    float dockAngle_ = 0.0f;   // bearing of the ship from the station centre while docked (station frame)
+    float dockRadius_ = 0.0f;  // distance of the ship from the station centre while docked
+    float dockHeading_ = 0.0f; // ship heading relative to the station while docked
+    float stationAngle_ = 0.0f;
+    bool dockApproach_ = false; // flying to the dock ring to dock
 
     std::vector<AlienShip> aliens_;
     std::vector<Projectile> projectiles_;

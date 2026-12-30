@@ -232,6 +232,11 @@ std::optional<PlayingState::Located> PlayingState::locate(const Selection& sel) 
     return std::nullopt;
 }
 
+bool PlayingState::stationSelected() const {
+    const SectorObject* o = objectAt(selection_);
+    return o && o->kind == ObjectKind::Station;
+}
+
 std::string PlayingState::selectionName(const Selection& sel) const {
     if (const AlienShip* a = alienAt(sel)) return a->type->name;
     if (const SectorObject* o = objectAt(sel))
@@ -268,6 +273,21 @@ void PlayingState::updateOrbit() {
     sim_.player().setOrbitDestination(t->pos, radius, t->velocity);
 }
 
+StationState PlayingState::stationState() const {
+    const Economy& eco = sim_.economy();
+    StationState s;
+    s.credits = eco.wallet.credits();
+    s.scrapCount = eco.cargo.count(Item::Scrap);
+    s.salvageCount = eco.cargo.count(Item::Salvage);
+    s.holdUsed = eco.cargo.used();
+    s.holdCapacity = eco.cargo.capacity();
+    s.holdLevel = eco.upgrades.level(Upgrade::HoldSize);
+    s.engineLevel = eco.upgrades.level(Upgrade::Engine);
+    s.holdCost = eco.upgrades.nextCost(Upgrade::HoldSize);
+    s.engineCost = eco.upgrades.nextCost(Upgrade::Engine);
+    return s;
+}
+
 HudState PlayingState::hudState() const {
     HudState s;
     const Ship& ship = sim_.player();
@@ -283,6 +303,7 @@ HudState PlayingState::hudState() const {
     s.weaponsFree = sim_.weaponsFree();
     s.canOrbit = hasSelection();
     s.canJump = sim_.playerAlive() && jumpTime_ < 0.0f;
+    s.canDock = stationSelected() && sim_.stationInSector() && sim_.dockStatus() != DockStatus::Docked;
     s.orbiting = orbiting_;
     s.hull = sim_.vitals().hullFraction();
     s.shield = sim_.vitals().shieldFraction();
@@ -350,7 +371,17 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
     hud_.layout(screen, hudState());
     const HudEvents ev = hud_.handleInput(input);
 
-    if (!sim_.playerAlive() && input.pressed[InputState::Left] && !ev.consumedMouse) {
+    const bool docked = sim_.dockStatus() == DockStatus::Docked;
+    station_.layout(screen);
+    StationEvents se;
+    if (docked) se = station_.handleInput(input, stationState());
+    if (se.sell) sim_.sell(*se.sell);
+    if (se.sellAll) sim_.sellAll();
+    if (se.buy) sim_.buy(*se.buy);
+    if (se.undock) sim_.undock();
+    const bool uiClick = ev.consumedMouse || se.consumedMouse;
+
+    if (!sim_.playerAlive() && input.pressed[InputState::Left] && !uiClick) {
         stack.replace(std::make_unique<PlayingState>(r_, seed_));
         return;
     }
@@ -364,6 +395,7 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
     if (ev.toggleFollow) follow_ = !follow_;
     if (ev.toggleAssist) sim_.player().setDragAssist(!sim_.player().dragAssist());
     if (ev.orbitSelected) startOrbit();
+    if (ev.dock) sim_.beginDockApproach();
     if (ev.jump && sim_.playerAlive() && jumpTime_ < 0.0f) {
         orbiting_ = false;
         selection_ = {};
@@ -377,7 +409,7 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
     const glm::vec2 delta(input.deltaX, input.deltaY);
 
     // Left button: a short click selects (double-click flies to the point and stops); a drag pans.
-    if (input.pressed[InputState::Left] && !ev.consumedMouse) {
+    if (input.pressed[InputState::Left] && !uiClick) {
         leftOnWorld_ = true;
         leftTravel_ = 0.0f;
     }
@@ -395,7 +427,7 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
             sim_.setTarget(selection_.kind == Selection::Kind::Alien ? selection_.alienId : -1);
             const bool doubleClick = simTime_ - lastClickTime_ < kDoubleClickSeconds &&
                                      glm::length(mouse_ - lastClickPos_) < kDoubleClickDistance;
-            if (doubleClick && sim_.playerAlive()) {
+            if (doubleClick && sim_.playerAlive() && !docked) {
                 orbiting_ = false;
                 sim_.player().setCurvedDestination(camera_.current().screenToWorld(mouse_));
                 lastClickTime_ = -10.0;
@@ -409,7 +441,7 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
     if (!input.down[InputState::Left]) leftOnWorld_ = false;
 
     // Middle button always pans.
-    if (input.pressed[InputState::Middle] && !ev.consumedMouse) middleOnWorld_ = true;
+    if (input.pressed[InputState::Middle] && !uiClick) middleOnWorld_ = true;
     if (!input.down[InputState::Middle]) middleOnWorld_ = false;
     if (middleOnWorld_) {
         camera_.panByScreenDelta(delta);
@@ -417,9 +449,9 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
     }
 
     // Right button: fly to the clicked point and stop there; hold it to keep retargeting.
-    if (input.pressed[InputState::Right] && !ev.consumedMouse) rightOnWorld_ = true;
+    if (input.pressed[InputState::Right] && !uiClick) rightOnWorld_ = true;
     if (!input.down[InputState::Right]) rightOnWorld_ = false;
-    if (rightOnWorld_ && sim_.playerAlive()) {
+    if (rightOnWorld_ && sim_.playerAlive() && !docked) {
         orbiting_ = false;
         sim_.player().setCurvedDestination(camera_.current().screenToWorld(mouse_));
     }
@@ -666,10 +698,8 @@ void PlayingState::drawObject(const CameraView& v, const SectorObject& o, glm::v
                      o.radius * 1.4f, colors::scaled(color, 0.7f), 1.6f);
         break;
     case ObjectKind::Station: {
-        // One slow turn takes about four minutes, enough to show the station is adrift.
-        constexpr float kStationSpin = 0.025f; // radians per second
         drawShapeLod(lines, v, stationShape_,
-                     Transform2D{.position = pos, .rotation = ft * kStationSpin, .scale = o.radius},
+                     Transform2D{.position = pos, .rotation = sim_.stationAngle(), .scale = o.radius},
                      o.radius, colors::scaled(color, 0.9f), 2.0f);
         break;
     }
@@ -850,6 +880,7 @@ void PlayingState::render(double alpha) {
 
     if (showGrid_) drawSectorLabels(v);
     hud_.render(r_, hudState());
+    if (sim_.dockStatus() == DockStatus::Docked) station_.render(r_, stationState());
 }
 
 // ---- Paused -------------------------------------------------------------

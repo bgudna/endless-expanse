@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/Hud.h"
+#include "app/StationPanel.h"
 #include "camera/Camera2D.h"
 #include "core/Random.h"
 #include "core/StateStack.h"
@@ -102,6 +103,7 @@ private:
     };
 
     HudState hudState() const;
+    StationState stationState() const;
     void drawGrid(const CameraView& v);
     void drawSectorBorders(const CameraView& v);
     void drawSectorLabels(const CameraView& v);
@@ -122,6 +124,7 @@ private:
     const AlienShip* alienAt(const Selection& sel) const;
     std::optional<Located> locate(const Selection& sel) const;
     bool hasSelection() const { return locate(selection_).has_value(); }
+    bool stationSelected() const;
     std::string selectionName(const Selection& sel) const;
     void startOrbit();
     void updateOrbit();
@@ -130,6 +133,7 @@ private:
     std::uint64_t seed_;
     Camera2D camera_;
     Hud hud_;
+    StationPanel station_;
     Simulation sim_;
     ExhaustTrail exhaust_;
     Random rng_{777};

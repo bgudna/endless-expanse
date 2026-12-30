@@ -20,6 +20,24 @@ int itemValue(Item item) {
     return 0;
 }
 
+const char* itemName(Item item) {
+    switch (item) {
+    case Item::Scrap: return "SCRAP";
+    case Item::Salvage: return "SALVAGE";
+    case Item::Count: break;
+    }
+    return "";
+}
+
+const char* upgradeName(Upgrade u) {
+    switch (u) {
+    case Upgrade::HoldSize: return "HOLD";
+    case Upgrade::Engine: return "ENGINE";
+    case Upgrade::Count: break;
+    }
+    return "";
+}
+
 int Cargo::used() const {
     int total = 0;
     for (int c : counts_) total += c;

@@ -17,6 +17,25 @@ struct Rect {
     }
 };
 
+inline void drawRect(LineBatch& lines, const Rect& r, const glm::vec4& color, float width) {
+    const glm::vec2 a = r.pos;
+    const glm::vec2 b = r.pos + glm::vec2(r.size.x, 0.0f);
+    const glm::vec2 c = r.pos + r.size;
+    const glm::vec2 d = r.pos + glm::vec2(0.0f, r.size.y);
+    lines.line(a, b, color, width);
+    lines.line(b, c, color, width);
+    lines.line(c, d, color, width);
+    lines.line(d, a, color, width);
+}
+
+// The batch only draws strokes, so a fill is built from 1-point horizontal scanlines.
+inline void fillRect(LineBatch& lines, const Rect& r, const glm::vec4& color) {
+    for (float y = 0.5f; y < r.size.y; y += 1.0f) {
+        const glm::vec2 p = r.pos + glm::vec2(0.0f, y);
+        lines.line(p, p + glm::vec2(r.size.x, 0.0f), color, 1.0f);
+    }
+}
+
 // Values the HUD displays (it owns no game state).
 struct HudState {
     float zoom = 1.0f;
@@ -31,6 +50,7 @@ struct HudState {
     bool canOrbit = false; // something is selected to orbit
     bool orbiting = false;
     bool canJump = false;
+    bool canDock = false; // station selected, in the same sector, and not yet docked
     float hull = 1.0f;   // 0..1
     float shield = 1.0f; // 0..1
     int holdUsed = 0;
@@ -61,6 +81,7 @@ struct HudEvents {
     bool toggleWeapons = false;
     bool orbitSelected = false;
     bool jump = false;
+    bool dock = false;
     bool hailAccept = false;
     bool hailDecline = false;
     float zoomUnit = -1.0f; // >= 0 when the slider moved
@@ -70,7 +91,7 @@ struct HudEvents {
 // (A reusable UI toolkit arrives in M9.)
 class Hud {
 public:
-    enum Button { Follow, Assist, Pause, Bloom, Grid, Weapons, Orbit, Jump, ButtonCount };
+    enum Button { Follow, Assist, Pause, Bloom, Grid, Weapons, Orbit, Jump, Dock, ButtonCount };
 
     void layout(glm::vec2 screenSize, const HudState& state);
     HudEvents handleInput(const InputState& input);
@@ -80,6 +101,7 @@ private:
     Rect buttons_[ButtonCount];
     std::string labels_[ButtonCount];
     bool enabled_[ButtonCount] = {};
+    bool dockShown_ = false; // the DOCK button only appears when docking is possible
     Rect sliderHit_;
     Rect hailPanel_, hailAcceptBtn_, hailDeclineBtn_;
     bool hailShown_ = false;

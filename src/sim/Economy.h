@@ -10,6 +10,7 @@ namespace ee {
 enum class Item : std::uint8_t { Scrap, Salvage, Count };
 
 int itemValue(Item item);
+const char* itemName(Item item);
 
 // Fixed-slot hold. Each unit of any item takes one slot.
 class Cargo {
@@ -48,6 +49,8 @@ private:
 enum class Upgrade : std::uint8_t { HoldSize, Engine, Count };
 
 constexpr int kMaxUpgradeLevel = 3;
+
+const char* upgradeName(Upgrade u);
 
 // Level 0 is the stock ship. Each purchase raises a level by one; the cost table
 // is indexed by the level being bought (0 -> 1 costs costs[0]).

@@ -6,6 +6,7 @@
 #include "sim/Simulation.h"
 #include "sim/Spatial.h"
 #include "sim/Vitals.h"
+#include "world/Sector.h"
 
 #include <cmath>
 #include <fstream>
@@ -492,4 +493,140 @@ TEST_CASE("a full hold leaves wreckage in place") {
         return;
     }
     FAIL("no seed produced debris in the start sector");
+}
+
+namespace {
+constexpr std::uint64_t kDockSeed = 42;
+
+// Puts the player `dist` units from the station centre, in direction `dir`, at rest.
+void placeNearStation(Simulation& sim, float dist, glm::vec2 dir) {
+    const glm::vec2 center = sectorOffset(stationSector(kDockSeed), sim.origin());
+    sim.player().teleport(center + dir * dist, 0.0f);
+    sim.player().setVelocity({0.0f, 0.0f});
+    sim.update(0.0); // stream the station's sector
+}
+
+void run(Simulation& sim, double seconds) {
+    for (double t = 0.0; t < seconds; t += 1.0 / 60.0) sim.update(1.0 / 60.0);
+}
+} // namespace
+
+TEST_CASE("docking: a slow ship in the ring can dock on request") {
+    Simulation sim(kDockSeed, {});
+    placeNearStation(sim, kStationRadius + 30.0f, {1.0f, 0.0f});
+    CHECK(sim.canDock());
+    CHECK(sim.requestDock());
+    CHECK(sim.dockStatus() == DockStatus::Docked);
+    CHECK_FALSE(sim.requestDock());
+}
+
+TEST_CASE("docking: outside the ring or too fast there is no dock") {
+    Simulation sim(kDockSeed, {});
+    placeNearStation(sim, kStationRadius + Simulation::kDockRingWidth + 100.0f, {0.0f, 1.0f});
+    CHECK_FALSE(sim.canDock());
+    CHECK_FALSE(sim.requestDock());
+
+    placeNearStation(sim, kStationRadius + 30.0f, {0.0f, -1.0f});
+    sim.player().setVelocity({Simulation::kDockMaxSpeed * 2.0f, 0.0f});
+    CHECK_FALSE(sim.canDock());
+    CHECK_FALSE(sim.requestDock());
+}
+
+TEST_CASE("docking: a docked ship turns with the station and keeps its dock point") {
+    Simulation sim(kDockSeed, {});
+    placeNearStation(sim, kStationRadius + 30.0f, {1.0f, 0.0f});
+    REQUIRE(sim.requestDock());
+    const glm::vec2 center = sectorOffset(stationSector(kDockSeed), sim.origin());
+    const glm::vec2 startOffset = sim.player().position() - center;
+    const float startHeading = sim.player().heading();
+    const float startAngle = sim.stationAngle();
+    run(sim, 10.0);
+    REQUIRE(sim.dockStatus() == DockStatus::Docked);
+
+    const glm::vec2 offset = sim.player().position() - center;
+    const float spun = sim.stationAngle() - startAngle;
+    CHECK(std::abs(spun) > 0.1f);
+    CHECK(glm::length(offset) == doctest::Approx(glm::length(startOffset)).epsilon(0.001));
+    const float swept = std::atan2(offset.y, offset.x) - std::atan2(startOffset.y, startOffset.x);
+    CHECK(std::cos(swept - spun) == doctest::Approx(1.0f).epsilon(0.001));
+    CHECK(std::cos(sim.player().heading() - startHeading - spun) == doctest::Approx(1.0f).epsilon(0.001));
+}
+
+TEST_CASE("docking: a docked ship ignores flight commands until it undocks") {
+    Simulation sim(kDockSeed, {});
+    placeNearStation(sim, kStationRadius + 30.0f, {0.0f, -1.0f});
+    REQUIRE(sim.requestDock());
+    const glm::vec2 center = sectorOffset(stationSector(kDockSeed), sim.origin());
+    sim.player().setDestination(sim.player().position() + glm::vec2(900.0f, 0.0f));
+    run(sim, 2.0);
+    CHECK(sim.dockStatus() == DockStatus::Docked);
+    CHECK(glm::length(sim.player().position() - center) == doctest::Approx(kStationRadius + 30.0f).epsilon(0.001));
+    CHECK(sim.undock());
+    CHECK(sim.dockStatus() == DockStatus::Idle);
+    CHECK_FALSE(sim.undock());
+}
+
+TEST_CASE("docking: an undocked ship can dock again while it is in the ring") {
+    Simulation sim(kDockSeed, {});
+    placeNearStation(sim, kStationRadius + 30.0f, {0.0f, 1.0f});
+    REQUIRE(sim.requestDock());
+    REQUIRE(sim.undock());
+    CHECK(sim.canDock());
+    CHECK(sim.requestDock());
+    CHECK(sim.dockStatus() == DockStatus::Docked);
+}
+
+TEST_CASE("trade: selling needs a dock and something to sell") {
+    Simulation sim(kDockSeed, {});
+    sim.economy().cargo.add(Item::Scrap, 3);
+    CHECK(sim.sell(Item::Scrap) == TradeResult::NotDocked);
+    CHECK(sim.economy().cargo.count(Item::Scrap) == 3);
+
+    placeNearStation(sim, kStationRadius + 30.0f, {1.0f, 0.0f});
+    CHECK(sim.requestDock());
+    REQUIRE(sim.dockStatus() == DockStatus::Docked);
+    CHECK(sim.sell(Item::Salvage) == TradeResult::NothingToSell);
+    CHECK(sim.sell(Item::Scrap) == TradeResult::Done);
+    CHECK(sim.economy().cargo.count(Item::Scrap) == 0);
+    CHECK(sim.economy().wallet.credits() == 3 * itemValue(Item::Scrap));
+    CHECK(sim.sellAll() == TradeResult::NothingToSell);
+}
+
+TEST_CASE("trade: upgrades need credits and raise the hold") {
+    Simulation sim(kDockSeed, {});
+    placeNearStation(sim, kStationRadius + 30.0f, {1.0f, 0.0f});
+    CHECK(sim.requestDock());
+    REQUIRE(sim.dockStatus() == DockStatus::Docked);
+
+    const int capacity = sim.economy().cargo.capacity();
+    CHECK(sim.buy(Upgrade::HoldSize) == TradeResult::NoCredits);
+    CHECK(sim.economy().upgrades.level(Upgrade::HoldSize) == 0);
+
+    sim.economy().wallet.add(sim.economy().upgrades.nextCost(Upgrade::HoldSize));
+    CHECK(sim.buy(Upgrade::HoldSize) == TradeResult::Done);
+    CHECK(sim.economy().upgrades.level(Upgrade::HoldSize) == 1);
+    CHECK(sim.economy().cargo.capacity() == capacity + kHoldSlotsPerLevel);
+    CHECK(sim.economy().wallet.credits() == 0);
+}
+
+TEST_CASE("trade: a maxed upgrade cannot be bought again") {
+    Simulation sim(kDockSeed, {});
+    placeNearStation(sim, kStationRadius + 30.0f, {1.0f, 0.0f});
+    CHECK(sim.requestDock());
+    REQUIRE(sim.dockStatus() == DockStatus::Docked);
+
+    sim.economy().wallet.add(1000000);
+    for (int i = 0; i < kMaxUpgradeLevel; ++i) CHECK(sim.buy(Upgrade::Engine) == TradeResult::Done);
+    CHECK(sim.buy(Upgrade::Engine) == TradeResult::MaxLevel);
+}
+
+TEST_CASE("docking: an approach flies the ship in from the sector and docks it") {
+    Simulation sim(kDockSeed, {});
+    const glm::vec2 center = sectorOffset(stationSector(kDockSeed), sim.origin());
+    sim.player().teleport(center + glm::vec2(0.0f, 600.0f), 0.0f);
+    sim.update(0.0); // stream the station's sector
+    REQUIRE(sim.stationInSector());
+    REQUIRE(sim.beginDockApproach());
+    run(sim, 30.0);
+    CHECK(sim.dockStatus() == DockStatus::Docked);
 }

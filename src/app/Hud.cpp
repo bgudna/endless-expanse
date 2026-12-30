@@ -15,16 +15,6 @@ constexpr float kButtonPadding = 12.0f;
 constexpr float kButtonGap = 8.0f;
 constexpr float kMargin = 16.0f;
 
-void drawRect(LineBatch& lines, const Rect& r, const glm::vec4& color, float width) {
-    const glm::vec2 a = r.pos;
-    const glm::vec2 b = r.pos + glm::vec2(r.size.x, 0.0f);
-    const glm::vec2 c = r.pos + r.size;
-    const glm::vec2 d = r.pos + glm::vec2(0.0f, r.size.y);
-    lines.line(a, b, color, width);
-    lines.line(b, c, color, width);
-    lines.line(c, d, color, width);
-    lines.line(d, a, color, width);
-}
 } // namespace
 
 void Hud::layout(glm::vec2 screenSize, const HudState& state) {
@@ -38,11 +28,13 @@ void Hud::layout(glm::vec2 screenSize, const HudState& state) {
     labels_[Weapons] = state.weaponsFree ? "FIRE: FREE" : "FIRE: HOSTILE ONLY";
     labels_[Orbit] = state.orbiting ? "ORBITING" : "ORBIT";
     labels_[Jump] = "JUMP";
+    labels_[Dock] = "DOCK";
+    dockShown_ = state.canDock;
 
     float x = kMargin;
     const float y = screenSize.y - kMargin - kButtonHeight;
     for (int i = 0; i < ButtonCount; ++i) {
-        enabled_[i] = (i != Orbit || state.canOrbit) && (i != Jump || state.canJump);
+        enabled_[i] = (i != Orbit || state.canOrbit) && (i != Jump || state.canJump) && (i != Dock || state.canDock);
         const float w =
             StrokeFont::measure(labels_[i], kButtonTextHeight).x + 2.0f * kButtonPadding;
         buttons_[i] = {{x, y}, {w, kButtonHeight}};
@@ -70,6 +62,7 @@ HudEvents Hud::handleInput(const InputState& input) {
 
     bool overButton = false;
     for (int i = 0; i < ButtonCount; ++i) {
+        if (i == Dock && !dockShown_) continue;
         if (!buttons_[i].contains(mouse_)) continue;
         overButton = true; // disabled buttons still swallow the click
         if (!enabled_[i] || !input.pressed[InputState::Left]) continue;
@@ -82,6 +75,7 @@ HudEvents Hud::handleInput(const InputState& input) {
         case Weapons: ev.toggleWeapons = true; break;
         case Orbit: ev.orbitSelected = true; break;
         case Jump: ev.jump = true; break;
+        case Dock: ev.dock = true; break;
         default: break;
         }
     }
@@ -112,6 +106,7 @@ void Hud::render(Renderer& r, const HudState& state) const {
 
     // Buttons.
     for (int i = 0; i < ButtonCount; ++i) {
+        if (i == Dock && !dockShown_) continue;
         const bool hover = enabled_[i] && buttons_[i].contains(mouse_);
         const glm::vec4 color = !enabled_[i] ? colors::scaled(colors::phosphor, 0.3f)
                                 : hover      ? colors::amber

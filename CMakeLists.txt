@@ -68,6 +68,7 @@ add_executable(endless_expanse
     src/app/Application.cpp
     src/app/States.cpp
     src/app/Hud.cpp
+    src/app/StationPanel.cpp
     src/app/Assets.cpp
     src/platform/Window.cpp
     src/platform/Input.cpp

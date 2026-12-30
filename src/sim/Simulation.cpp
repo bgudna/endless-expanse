@@ -87,6 +87,120 @@ void Simulation::detonate(SectorCoord c, std::size_t index, glm::vec2 center) {
     }
 }
 
+std::optional<glm::vec2> Simulation::stationNear(glm::vec2 p) const {
+    const SectorCoord c = sectorOf(p);
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+            const SectorCoord nc{c.x + dx, c.y + dy};
+            const Sector* sec = streamer_.find(nc);
+            if (!sec) continue;
+            for (const SectorObject& o : sec->objects)
+                if (o.kind == ObjectKind::Station) return o.pos + sectorOffset(nc, origin_);
+        }
+    return std::nullopt;
+}
+
+
+bool Simulation::canDock() const {
+    if (dockStatus_ == DockStatus::Docked || !playerAlive_) return false;
+    const std::optional<glm::vec2> center = stationNear(player_.position());
+    if (!center) return false;
+    const float dist = glm::length(player_.position() - *center);
+    return dist <= kStationRadius + kDockRingWidth && player_.speed() <= kDockMaxSpeed;
+}
+
+bool Simulation::stationInSector() const {
+    const Sector* s = streamer_.find(origin_);
+    return s && std::any_of(s->objects.begin(), s->objects.end(),
+                            [](const SectorObject& o) { return o.kind == ObjectKind::Station; });
+}
+
+bool Simulation::beginDockApproach() {
+    if (!playerAlive_ || dockStatus_ == DockStatus::Docked || !stationInSector()) return false;
+    dockApproach_ = true;
+    message("DOCK: APPROACHING STATION");
+    return true;
+}
+
+bool Simulation::requestDock() {
+    if (!canDock()) return false;
+    dockApproach_ = false;
+    const glm::vec2 offset = player_.position() - *stationNear(player_.position());
+    dockRadius_ = glm::length(offset);
+    dockAngle_ = std::atan2(offset.y, offset.x);
+    dockHeading_ = wrapAngle(player_.heading() - stationAngle_);
+    dockStatus_ = DockStatus::Docked;
+    player_.setVelocity({0.0f, 0.0f});
+    player_.clearDestination();
+    message("DOCKED AT STATION");
+    return true;
+}
+
+bool Simulation::undock() {
+    if (dockStatus_ != DockStatus::Docked) return false;
+    dockStatus_ = DockStatus::Idle;
+    // Leave moving with the station's spin so the ship does not stop dead.
+    const glm::vec2 radial = fromAngle(dockAngle_ + stationAngle_);
+    player_.setVelocity(glm::vec2(-radial.y, radial.x) * (kStationSpin * dockRadius_));
+    message("UNDOCKED");
+    return true;
+}
+
+TradeResult Simulation::sell(Item item) {
+    if (!canTrade()) return TradeResult::NotDocked;
+    const int n = economy_.cargo.count(item);
+    if (n == 0) return TradeResult::NothingToSell;
+    const long long earned = economy_.sell(item);
+    message("SOLD " + std::to_string(n) + " " + itemName(item) + " FOR " + std::to_string(earned) + " CR");
+    return TradeResult::Done;
+}
+
+TradeResult Simulation::sellAll() {
+    if (!canTrade()) return TradeResult::NotDocked;
+    if (economy_.cargo.used() == 0) return TradeResult::NothingToSell;
+    const long long earned = economy_.sellAll();
+    message("SOLD ALL CARGO FOR " + std::to_string(earned) + " CR");
+    return TradeResult::Done;
+}
+
+TradeResult Simulation::buy(Upgrade u) {
+    if (!canTrade()) return TradeResult::NotDocked;
+    if (economy_.upgrades.maxed(u)) return TradeResult::MaxLevel;
+    if (!economy_.buyUpgrade(u)) return TradeResult::NoCredits;
+    message(std::string(upgradeName(u)) + " UPGRADED TO LEVEL " +
+            std::to_string(economy_.upgrades.level(u)));
+    return TradeResult::Done;
+}
+
+void Simulation::updateDocking() {
+    if (dockStatus_ != DockStatus::Docked) {
+        if (!dockApproach_) return;
+        if (canDock()) {
+            requestDock();
+            return;
+        }
+        const std::optional<glm::vec2> center = stationNear(player_.position());
+        if (!center) {
+            dockApproach_ = false;
+            return;
+        }
+        // Fly to a point in the middle of the ring; the ship stops there and docks once slow.
+        if (!player_.hasDestination()) {
+            const glm::vec2 out = unit(player_.position() - *center, {1.0f, 0.0f});
+            player_.setDestination(*center + out * (kStationRadius + kDockRingWidth * 0.5f));
+        }
+        return;
+    }
+    const std::optional<glm::vec2> center = stationNear(player_.position());
+    if (!center) {
+        dockStatus_ = DockStatus::Idle;
+        return;
+    }
+    // Pinned to the dock point and turning with the station.
+    player_.teleport(*center + fromAngle(dockAngle_ + stationAngle_) * dockRadius_,
+                     dockHeading_ + stationAngle_);
+}
+
 void Simulation::resolveStatic(Ship& ship, float radius, Vitals& vitals, bool pickUp) {
     const SectorCoord c = sectorOf(ship.position());
     for (int dy = -1; dy <= 1; ++dy)
@@ -269,8 +383,23 @@ void Simulation::updateAliensAndCleanup(double dt) {
     ctx.playerAlive = playerAlive_;
     ctx.sightScale = inNebula_ ? 0.5f : 1.0f;
 
+    // Aliens are kept out of the station's dock ring: pushed out, and they cannot fire inside it.
+    const std::optional<glm::vec2> station = stationNear(player_.position());
+    constexpr float kSafeRadius = kStationRadius + kDockRingWidth;
+
     for (AlienShip& a : aliens_) {
-        const AiOutput out = updateAlien(a, ctx, dt);
+        AiOutput out = updateAlien(a, ctx, dt);
+        if (station) {
+            const glm::vec2 offset = a.body.position() - *station;
+            const float dist = glm::length(offset);
+            if (dist < kSafeRadius) {
+                const glm::vec2 n = dist > 0.0f ? offset / dist : glm::vec2(1.0f, 0.0f);
+                a.body.nudge(n * (kSafeRadius - dist));
+                const float vn = glm::dot(a.body.velocity(), n);
+                if (vn < 0.0f) a.body.setVelocity(a.body.velocity() - n * vn);
+                out.fire = false;
+            }
+        }
         if (out.fire) {
             spawnProjectile(a.body.position() + out.aimDir * (a.type->radius + 4.0f), out.aimDir,
                             a.type->projectileSpeed, a.type->range * 1.15f, a.type->damage, a.id);
@@ -575,6 +704,8 @@ void Simulation::jump() {
     projectiles_.clear();
     target_ = -1;
     hailingId_ = -1;
+    dockStatus_ = DockStatus::Idle;
+    dockApproach_ = false;
     message("INTERSTELLAR JUMP COMPLETE");
 }
 
@@ -582,10 +713,12 @@ void Simulation::update(double dt) {
     const float fdt = static_cast<float>(dt);
     time_ += dt;
     ++stepCount_;
+    stationAngle_ = wrapAngle(stationAngle_ + kStationSpin * fdt);
 
     if (playerAlive_) {
-        player_.update(dt);
+        if (dockStatus_ != DockStatus::Docked) player_.update(dt);
         resolveStatic(player_, kPlayerRadius, vitals_, true);
+        updateDocking();
         const ZoneResult z = applyZones(player_, vitals_, kPlayerRadius, dt);
         inNebula_ = z.nebula;
         inRadiation_ = z.radiation;
