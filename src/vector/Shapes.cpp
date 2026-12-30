@@ -9,6 +9,9 @@ namespace ee::shapes {
 
 namespace {
 constexpr float kPi = 3.14159265358979f;
+constexpr float kTau = 2.0f * kPi;
+
+glm::vec2 polar(float r, float a) { return {r * std::cos(a), r * std::sin(a)}; }
 
 Polyline ellipse(int segments, float rx, float ry, float tilt) {
     Polyline p;
@@ -93,6 +96,88 @@ VectorShape planet() {
     Polyline ring = ellipse(48, 1.0f, 0.25f, -0.35f);
     ring.intensity = 0.6f;
     s.add(std::move(ring));
+    return s;
+}
+
+VectorShape station() {
+    // A DS9-style station: a double habitat ring with window bands, a central core with a
+    // spindle and a truss-braced hub, a promenade ring, three docking pylons and sensor masts.
+    // Everything fits inside the unit radius except the pylons, which reach 1.35.
+    VectorShape s;
+    const auto arc = [&s](float r, float a0, float span, int steps, float intensity) {
+        Polyline p;
+        p.intensity = intensity;
+        for (int k = 0; k <= steps; ++k) {
+            p.points.push_back(polar(r, a0 + span * static_cast<float>(k) / static_cast<float>(steps)));
+        }
+        s.add(std::move(p));
+    };
+
+    // Habitat ring: outer rim, inner rim and a band of window ticks between them.
+    s.add(ellipse(96, 1.0f, 1.0f, 0.0f));
+    Polyline rim = ellipse(96, 0.9f, 0.9f, 0.0f);
+    rim.intensity = 0.7f;
+    s.add(std::move(rim));
+    for (int i = 0; i < 24; ++i) {
+        arc(0.95f, kTau * static_cast<float>(i) / 24.0f + 0.03f, 0.1f, 1, 0.5f);
+    }
+
+    // Core: a ringed hub with a bright centre.
+    s.add(ellipse(32, 0.3f, 0.3f, 0.0f));
+    Polyline core = ellipse(24, 0.18f, 0.18f, 0.0f);
+    core.intensity = 0.8f;
+    s.add(std::move(core));
+    Polyline hub = ellipse(16, 0.07f, 0.07f, 0.0f);
+    hub.intensity = 1.0f;
+    s.add(std::move(hub));
+
+    // Six spokes, each with a zigzag truss braced against the next spoke.
+    for (int i = 0; i < 6; ++i) {
+        const float a = kTau * static_cast<float>(i) / 6.0f;
+        Polyline spoke;
+        spoke.points = {polar(0.18f, a), polar(0.9f, a)};
+        spoke.intensity = 0.6f;
+        s.add(std::move(spoke));
+
+        Polyline truss;
+        truss.intensity = 0.5f;
+        for (int k = 0; k <= 4; ++k) {
+            const float ta = a + (kTau / 6.0f) * static_cast<float>(k) / 4.0f;
+            truss.points.push_back(polar(k % 2 == 0 ? 0.32f : 0.82f, ta));
+        }
+        s.add(std::move(truss));
+    }
+
+    // Promenade: a broken inner ring of five dashes.
+    for (int i = 0; i < 5; ++i) {
+        arc(0.62f, kTau * static_cast<float>(i) / 5.0f + 0.05f, kTau / 5.0f - 0.1f, 4, 0.5f);
+    }
+
+    // Three docking pylons, each ending in a curved pad.
+    for (int i = 0; i < 3; ++i) {
+        const float a = kTau * (static_cast<float>(i) + 0.5f) / 3.0f;
+        Polyline pylon;
+        pylon.closed = true;
+        pylon.points = {polar(1.0f, a - 0.05f), polar(1.3f, a - 0.05f), polar(1.3f, a + 0.05f),
+                        polar(1.0f, a + 0.05f)};
+        pylon.intensity = 1.0f;
+        s.add(std::move(pylon));
+        arc(1.3f, a - 0.22f, 0.44f, 4, 1.0f);
+        arc(1.2f, a - 0.12f, 0.24f, 2, 0.6f);
+    }
+
+    // Sensor masts between the pylons, each with a crossbar.
+    for (int i = 0; i < 3; ++i) {
+        const float a = kTau * static_cast<float>(i) / 3.0f;
+        Polyline mast;
+        mast.points = {polar(1.0f, a), polar(1.18f, a)};
+        mast.intensity = 0.8f;
+        s.add(std::move(mast));
+        Polyline bar;
+        bar.points = {polar(1.12f, a - 0.07f), polar(1.12f, a + 0.07f)};
+        bar.intensity = 0.8f;
+        s.add(std::move(bar));
+    }
     return s;
 }
 

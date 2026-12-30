@@ -146,3 +146,40 @@ TEST_CASE("origin shift keeps relative geometry for ship and camera") {
     CHECK(cam.current().center.y == doctest::Approx(70.0f));
     CHECK(cam.view(0.5).center.x == doctest::Approx(70.0f));
 }
+
+TEST_CASE("station: one per galaxy, placed deterministically, never in the start sector") {
+    for (std::uint64_t seed : {1ull, 42ull, 999ull, 123456789ull}) {
+        const SectorCoord c = stationSector(seed);
+        CHECK(c == stationSector(seed));
+        CHECK_FALSE(c == SectorCoord{});
+        CHECK(std::abs(c.x) <= 3);
+        CHECK(std::abs(c.y) <= 3);
+
+        int found = 0;
+        for (int y = -3; y <= 3; ++y)
+            for (int x = -3; x <= 3; ++x) {
+                const Sector s = generateSector(seed, {x, y});
+                for (const SectorObject& o : s.objects)
+                    if (o.kind == ObjectKind::Station) {
+                        ++found;
+                        CHECK(SectorCoord{x, y} == c);
+                        CHECK(o.radius == doctest::Approx(kStationRadius));
+                    }
+            }
+        CHECK(found == 1);
+    }
+}
+
+TEST_CASE("station: other objects keep clear of it") {
+    const std::uint64_t seed = 42;
+    const SectorCoord c = stationSector(seed);
+    const Sector s = generateSector(seed, c);
+    const SectorObject* station = nullptr;
+    for (const SectorObject& o : s.objects)
+        if (o.kind == ObjectKind::Station) station = &o;
+    REQUIRE(station != nullptr);
+    for (const SectorObject& o : s.objects) {
+        if (o.kind == ObjectKind::Station) continue;
+        CHECK(glm::length(o.pos - station->pos) >= station->radius);
+    }
+}

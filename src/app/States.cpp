@@ -137,7 +137,7 @@ void MainMenuState::render(double alpha) {
 // ---- Playing ------------------------------------------------------------
 PlayingState::PlayingState(Renderer& r, std::uint64_t galaxySeed)
     : r_(r), seed_(galaxySeed), sim_(galaxySeed, loadAlienTypes()), shipShape_(shapes::ship()),
-      wreckShape_(shapes::wreck()), planetShape_(shapes::planet()), circleShape_(shapes::circle(24)),
+      wreckShape_(shapes::wreck()), stationShape_(shapes::station()), planetShape_(shapes::planet()), circleShape_(shapes::circle(24)),
       orbitShape_(shapes::circle(96)), diamondShape_(shapes::ngon(4)),
       starCrossShape_(shapes::starCross()), mineShape_(shapes::mine()),
       holeShape_(shapes::blackHole()) {
@@ -665,6 +665,14 @@ void PlayingState::drawObject(const CameraView& v, const SectorObject& o, glm::v
                                  .scale = o.radius * 1.4f},
                      o.radius * 1.4f, colors::scaled(color, 0.7f), 1.6f);
         break;
+    case ObjectKind::Station: {
+        // One slow turn takes about four minutes, enough to show the station is adrift.
+        constexpr float kStationSpin = 0.025f; // radians per second
+        drawShapeLod(lines, v, stationShape_,
+                     Transform2D{.position = pos, .rotation = ft * kStationSpin, .scale = o.radius},
+                     o.radius, colors::scaled(color, 0.9f), 2.0f);
+        break;
+    }
     case ObjectKind::Anomaly: {
         if (!v.isVisible(pos, o.radius * 2.0f)) return;
         if (screenR < kDotRadiusPixels) {

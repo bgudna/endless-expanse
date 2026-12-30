@@ -20,5 +20,7 @@ VectorShape alien(int kind);
 VectorShape mine();
 // Black hole: concentric swirl rings (unit radius).
 VectorShape blackHole();
+// Large station: outer ring, inner ring, spokes, hub and docking arms (unit radius).
+VectorShape station();
 
 } // namespace ee::shapes

@@ -54,6 +54,11 @@ public:
         s.objects.push_back({kind, pos, radius, spin, variant, tint});
     }
 
+    void makeStation() {
+        // Placed first so every later object keeps clear of it.
+        add(ObjectKind::Station, {0.0f, 0.0f}, kStationRadius, 0.0f, 0, Tint::Cyan);
+    }
+
     void makeStar() {
         if (rng.nextFloat() >= 0.55f) return;
         const float r = rng.range(120.0f, 320.0f);
@@ -170,8 +175,18 @@ std::uint64_t hashSector(std::uint64_t galaxySeed, SectorCoord c) {
     return mix(galaxySeed ^ mix(packed + 0x9E3779B97F4A7C15ull));
 }
 
+SectorCoord stationSector(std::uint64_t galaxySeed) {
+    constexpr int kRange = 3; // sectors from the start, each way
+    const std::uint64_t h = mix(galaxySeed ^ 0x5741D0C0FFEEull);
+    const int span = 2 * kRange + 1;
+    SectorCoord c{static_cast<int>(h % span) - kRange, static_cast<int>((h >> 32) % span) - kRange};
+    if (c == SectorCoord{}) c = {1, 0};
+    return c;
+}
+
 Sector generateSector(std::uint64_t galaxySeed, SectorCoord c) {
     Builder b(galaxySeed, c);
+    if (c == stationSector(galaxySeed)) b.makeStation();
     b.makeStar();
     b.makeNebulae();
     b.makeAsteroidFields();
@@ -192,6 +207,7 @@ const char* objectKindName(ObjectKind kind) {
     case ObjectKind::Nebula: return "NEBULA";
     case ObjectKind::Mine: return "MINE";
     case ObjectKind::BlackHole: return "BLACK HOLE";
+    case ObjectKind::Station: return "STATION";
     }
     return "OBJECT";
 }

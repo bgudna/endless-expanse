@@ -133,7 +133,7 @@ private:
     Simulation sim_;
     ExhaustTrail exhaust_;
     Random rng_{777};
-    VectorShape shipShape_, wreckShape_, planetShape_, circleShape_, orbitShape_, diamondShape_, starCrossShape_,
+    VectorShape shipShape_, wreckShape_, stationShape_, planetShape_, circleShape_, orbitShape_, diamondShape_, starCrossShape_,
         mineShape_, holeShape_;
     std::vector<VectorShape> rockShapes_;
     std::vector<VectorShape> alienShapes_;

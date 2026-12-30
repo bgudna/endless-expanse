@@ -11,7 +11,8 @@ bool SectorGrid::isSolid(ObjectKind k) {
     case ObjectKind::Planet:
     case ObjectKind::Rock:
     case ObjectKind::Derelict:
-    case ObjectKind::Mine: return true;
+    case ObjectKind::Mine:
+    case ObjectKind::Station: return true;
     default: return false;
     }
 }

@@ -28,7 +28,7 @@ struct SectorCoordHash {
 constexpr float kSectorSize = 6000.0f;
 constexpr float kSectorHalf = kSectorSize * 0.5f;
 
-enum class ObjectKind { Star, Planet, Rock, Debris, Derelict, Anomaly, Nebula, Mine, BlackHole };
+enum class ObjectKind { Star, Planet, Rock, Debris, Derelict, Anomaly, Nebula, Mine, BlackHole, Station };
 
 // Palette slot; the renderer maps it to an actual colour (keeps this module GL/colour free).
 enum class Tint { Cyan, Amber, Phosphor, Red, White };
@@ -49,6 +49,10 @@ struct Sector {
 };
 
 constexpr int kShapeVariants = 8;
+constexpr float kStationRadius = 420.0f;
+
+// The one large station per galaxy. Always placed in a sector near the start, never the start itself.
+SectorCoord stationSector(std::uint64_t galaxySeed);
 
 // Deterministic: the same (galaxySeed, coord) always yields the same sector.
 std::uint64_t hashSector(std::uint64_t galaxySeed, SectorCoord coord);
