@@ -90,6 +90,7 @@ public:
     float previousHeading() const { return prevHeading_; }
 
     const ShipParams& params() const { return p_; }
+    void setParams(const ShipParams& p) { p_ = p; }
 
 private:
     glm::vec2 orbitVelocity(glm::vec2 toDest, float dist);

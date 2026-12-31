@@ -37,6 +37,11 @@ public:
     // Matrix mapping draw coordinates to drawable pixels (origin top-left, Y down).
     void setView(const glm::mat3& view);
 
+    // Additive (the default, for glowing vectors) or Over (opaque-style, to cover what is behind).
+    enum class Blend { Additive, Over };
+    // Applies to segments added after this call; pending segments are flushed first.
+    void setBlend(Blend blend);
+
     void line(glm::vec2 a, glm::vec2 b, const glm::vec4& color, float width);
     void polyline(const Polyline& path, const glm::mat3& model, const glm::vec4& color,
                   float width);
@@ -63,6 +68,7 @@ private:
 
     std::vector<Instance> instances_;
     glm::mat3 view_{1.0f};
+    Blend blend_ = Blend::Additive;
     glm::vec2 viewport_{1.0f};
     float widthScale_ = 1.0f;
     Stats current_;

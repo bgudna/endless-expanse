@@ -116,6 +116,12 @@ void LineBatch::setView(const glm::mat3& view) {
     view_ = view;
 }
 
+void LineBatch::setBlend(Blend blend) {
+    if (blend == blend_) return;
+    flush();
+    blend_ = blend;
+}
+
 void LineBatch::line(glm::vec2 a, glm::vec2 b, const glm::vec4& c, float width) {
     if (instances_.size() >= kMaxInstancesPerFlush) flush();
     instances_.push_back({a.x, a.y, b.x, b.y, c.r, c.g, c.b, c.a, width * widthScale_});
@@ -147,6 +153,11 @@ void LineBatch::flush() {
     if (instances_.empty()) return;
 
     program_.use();
+    if (blend_ == Blend::Additive) {
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    } else {
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
     glUniformMatrix3fv(uView_, 1, GL_FALSE, glm::value_ptr(view_));
     glUniform2f(uViewport_, viewport_.x, viewport_.y);
 

@@ -28,11 +28,12 @@ inline void drawRect(LineBatch& lines, const Rect& r, const glm::vec4& color, fl
     lines.line(d, a, color, width);
 }
 
-// The batch only draws strokes, so a fill is built from 1-point horizontal scanlines.
+// The batch only draws strokes, so a fill is built from horizontal scanlines spaced 1 point
+// apart and 2 points thick. The overlap keeps anti-aliased row edges from leaving gaps.
 inline void fillRect(LineBatch& lines, const Rect& r, const glm::vec4& color) {
-    for (float y = 0.5f; y < r.size.y; y += 1.0f) {
+    for (float y = 0.0f; y <= r.size.y; y += 1.0f) {
         const glm::vec2 p = r.pos + glm::vec2(0.0f, y);
-        lines.line(p, p + glm::vec2(r.size.x, 0.0f), color, 1.0f);
+        lines.line(p, p + glm::vec2(r.size.x, 0.0f), color, 2.0f);
     }
 }
 

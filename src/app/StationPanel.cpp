@@ -14,8 +14,10 @@ constexpr float kButtonHeight = 26.0f;
 constexpr float kRowTextHeight = 11.0f;
 // Buttons are centred on their text row: the row's text top sits this far below the button top.
 constexpr float kRowInset = 7.0f;
-// Background behind the panel text: 90% opaque so the world shows faintly through.
+// Panel background is fully opaque so the stars don't show through the text.
 constexpr float kPanelOpacity = 0.9f;
+// #222222: solid and clearly distinct from the near-black space behind it.
+constexpr glm::vec3 kPanelTint{0x22 / 255.0f, 0x22 / 255.0f, 0x22 / 255.0f};
 } // namespace
 
 void StationPanel::layout(glm::vec2 screenSize) {
@@ -88,7 +90,9 @@ void StationPanel::render(Renderer& r, const StationState& s) const {
 
     const glm::vec2 p = panel_.pos;
     const float cx = p.x + kPanelWidth * 0.5f;
-    fillRect(lines, panel_, {0.0f, 0.0f, 0.0f, kPanelOpacity});
+    lines.setBlend(LineBatch::Blend::Over);
+    fillRect(lines, panel_, {kPanelTint, kPanelOpacity});
+    lines.setBlend(LineBatch::Blend::Additive);
     drawRect(lines, panel_, colors::amber, 1.8f);
     r.drawTextCentered("STATION", {cx, p.y + 22.0f}, 14.0f, colors::amber, 1.4f);
 

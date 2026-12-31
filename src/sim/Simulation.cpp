@@ -167,6 +167,12 @@ TradeResult Simulation::buy(Upgrade u) {
     if (!canTrade()) return TradeResult::NotDocked;
     if (economy_.upgrades.maxed(u)) return TradeResult::MaxLevel;
     if (!economy_.buyUpgrade(u)) return TradeResult::NoCredits;
+    if (u == Upgrade::Engine) {
+        // Scale from the stock speed so the upgrade never compounds on itself.
+        ShipParams p = player_.params();
+        p.maxSpeed = ShipParams{}.maxSpeed * engineMultiplier(economy_.upgrades.level(Upgrade::Engine));
+        player_.setParams(p);
+    }
     message(std::string(upgradeName(u)) + " UPGRADED TO LEVEL " +
             std::to_string(economy_.upgrades.level(u)));
     return TradeResult::Done;

@@ -630,3 +630,16 @@ TEST_CASE("docking: an approach flies the ship in from the sector and docks it")
     run(sim, 30.0);
     CHECK(sim.dockStatus() == DockStatus::Docked);
 }
+
+TEST_CASE("trade: engine upgrades raise the player's top speed") {
+    Simulation sim(kDockSeed, {});
+    const float base = sim.player().params().maxSpeed;
+    placeNearStation(sim, kStationRadius + 30.0f, {1.0f, 0.0f});
+    REQUIRE(sim.requestDock());
+    sim.economy().wallet.add(100000);
+
+    CHECK(sim.buy(Upgrade::Engine) == TradeResult::Done);
+    CHECK(sim.player().params().maxSpeed == doctest::Approx(base * engineMultiplier(1)));
+    CHECK(sim.buy(Upgrade::Engine) == TradeResult::Done);
+    CHECK(sim.player().params().maxSpeed == doctest::Approx(base * engineMultiplier(2)));
+}
