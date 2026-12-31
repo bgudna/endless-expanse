@@ -23,6 +23,7 @@ void Input::poll(InputState& out) {
     }
     out.wheelY = 0.0f;
     out.windowResized = false;
+    out.tabPressed = false;
 
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -50,6 +51,9 @@ void Input::poll(InputState& out) {
             }
             break;
         }
+        case SDL_KEYDOWN:
+            if (e.key.keysym.sym == SDLK_TAB && e.key.repeat == 0) out.tabPressed = true;
+            break;
         case SDL_MOUSEWHEEL: out.wheelY += e.wheel.preciseY; break;
         case SDL_WINDOWEVENT:
             if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||

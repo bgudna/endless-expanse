@@ -37,6 +37,16 @@ inline void fillRect(LineBatch& lines, const Rect& r, const glm::vec4& color) {
     }
 }
 
+// Opaque panel background (#222222), drawn over whatever is behind the panel.
+inline constexpr glm::vec4 kPanelFill{0x22 / 255.0f, 0x22 / 255.0f, 0x22 / 255.0f, 1.0f};
+
+// Over-blending hides what is behind the panel. Everything else stays additive.
+inline void fillPanel(LineBatch& lines, const Rect& r) {
+    lines.setBlend(LineBatch::Blend::Over);
+    fillRect(lines, r, kPanelFill);
+    lines.setBlend(LineBatch::Blend::Additive);
+}
+
 // Values the HUD displays (it owns no game state).
 struct HudState {
     float zoom = 1.0f;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/Hud.h"
+#include "app/ShipStatusPanel.h"
 #include "app/StationPanel.h"
 #include "camera/Camera2D.h"
 #include "core/Random.h"
@@ -104,6 +105,7 @@ private:
 
     HudState hudState() const;
     StationState stationState() const;
+    ShipStatusState shipStatusState() const;
     void drawGrid(const CameraView& v);
     void drawSectorBorders(const CameraView& v);
     void drawSectorLabels(const CameraView& v);
@@ -134,6 +136,8 @@ private:
     Camera2D camera_;
     Hud hud_;
     StationPanel station_;
+    ShipStatusPanel status_;
+    bool statusShown_ = false;
     Simulation sim_;
     ExhaustTrail exhaust_;
     Random rng_{777};

@@ -288,6 +288,26 @@ StationState PlayingState::stationState() const {
     return s;
 }
 
+ShipStatusState PlayingState::shipStatusState() const {
+    ShipStatusState s;
+    const Vitals& v = sim_.vitals();
+    s.hull = v.hull;
+    s.maxHull = v.maxHull;
+    s.shield = v.shield;
+    s.maxShield = v.maxShield;
+    const Ship& ship = sim_.player();
+    s.speed = ship.speed();
+    s.topSpeed = ship.params().maxSpeed;
+    s.dragAssist = ship.dragAssist();
+    const Economy& eco = sim_.economy();
+    s.engineLevel = eco.upgrades.level(Upgrade::Engine);
+    s.holdLevel = eco.upgrades.level(Upgrade::HoldSize);
+    s.holdUsed = eco.cargo.used();
+    s.holdCapacity = eco.cargo.capacity();
+    s.credits = eco.wallet.credits();
+    return s;
+}
+
 HudState PlayingState::hudState() const {
     HudState s;
     const Ship& ship = sim_.player();
@@ -373,6 +393,8 @@ void PlayingState::handleInput(const InputState& input, StateStack& stack) {
 
     const bool docked = sim_.dockStatus() == DockStatus::Docked;
     station_.layout(screen);
+    status_.layout(screen);
+    if (input.tabPressed) statusShown_ = !statusShown_;
     StationEvents se;
     if (docked) se = station_.handleInput(input, stationState());
     if (se.sell) sim_.sell(*se.sell);
@@ -880,6 +902,7 @@ void PlayingState::render(double alpha) {
 
     if (showGrid_) drawSectorLabels(v);
     hud_.render(r_, hudState());
+    if (statusShown_) status_.render(r_, shipStatusState());
     if (sim_.dockStatus() == DockStatus::Docked) station_.render(r_, stationState());
 }
 

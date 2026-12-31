@@ -17,6 +17,8 @@ struct InputState {
     bool pressed[ButtonCount] = {};
     bool released[ButtonCount] = {};
 
+    bool tabPressed = false; // Tab went down this frame (not auto-repeat)
+
     bool quitRequested = false;
     bool windowResized = false;
 };
